@@ -1,0 +1,19 @@
+# Registro de decisiones de arquitectura
+
+Fecha de referencia 2026-12-30. «Adoptada» fija una regla de diseño inicial. «Propuesta» requiere validación durante la implementación. Ninguna entrada acredita funcionalidad desplegada. Al cambiar una decisión conserva la entrada y enlaza su sucesora.
+
+| ID y estado | Contexto y alternativa | Decisión y consecuencia | Cuándo revisarla |
+|---|---|---|---|
+| 001 · Adoptada | Un equipo pequeño necesita iterar en un día. Microservicios añadirían coordinación. | Monolito modular hexagonal con web independiente. Un despliegue de API y ejecución local del trabajo. | Cuando la inferencia necesite escalar aparte. |
+| 002 · Adoptada | Hay que empezar desde una URL. La extracción en cliente depende de las políticas de cada origen. | FastAPI concentra acceso saliente y validación. Requiere límites estrictos de red. | Si la tienda proporciona un feed autorizado. |
+| 003 · Adoptada | Portadas y listados difieren. Automatizar un navegador añade coste y superficie de ataque. | XML, JSON-LD y HTML estáticos primero. Comunicar incompatibilidad con sitios sólo JS. | Tras medir cobertura y disponer de aislamiento de navegador. |
+| 004 · Adoptada | Un LLM puede interpretar contexto pero sus decisiones varían. | LangGraph con un agente, rutas finitas y herramientas tipadas. El dominio controla elegibilidad, medidas y nota. | Si la evaluación no demuestra mejora respecto al modo básico. |
+| 005 · Adoptada | La composición depende de la categoría y de la marca. | Mediana de una muestra homogénea, límites explícitos y versión. No habrá ranking entre marcas. | Al disponer de etiquetas humanas por categoría. |
+| 006 · Propuesta | Una GPU complica el primer despliegue. | OpenCV en fondo uniforme y ONNX Runtime CPU para segmentación si supera pruebas. Si falla, descartar máscaras dudosas. | Al medir calidad, memoria y duración con 30 fotos. |
+| 007 · Propuesta | El cliente observa progreso unidireccional. | SSE con cursor y consulta de estado como respaldo. SQLite en volumen, un proceso. Sin Redis inicial. | Antes de añadir una segunda réplica o si aumenta la espera. |
+| 008 · Propuesta | El catálogo es público pero el informe puede ser sensible. | Acceso privado por token efímero, sin enlace público por defecto. Guardar evidencia mínima durante 24 h. | Si se solicita compartir o conservar históricos. |
+| 009 · Propuesta | Separar interfaz y cómputo facilita publicar la demo. | React/Vite en Cloudflare Pages y contenedor Python en Railway. CORS explícito. | Si los límites de CPU, disco o red impiden cumplir el presupuesto. |
+
+## Formato de una nueva entrada
+
+Identificador estable, fecha, estado, problema observado, alternativas consideradas, decisión, coste asumido, prueba que respalda el cambio y condición de revisión. Para cambios de contrato, enlazar la migración y el caso de regresión.

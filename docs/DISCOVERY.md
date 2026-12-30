@@ -1,0 +1,29 @@
+# Descubrimiento y selección del catálogo
+
+Objetivo inicial · obtener una muestra defendible de una única categoría sin credenciales. Cada petición, incluida una de imagen o XML, satisface [SECURITY](SECURITY.md).
+
+## Estrategia
+
+1. Validar URL y política de acceso. Distinguir portada, colección y ficha mediante señales observables. Una ficha aislada permite sugerir su colección si está enlazada. En otro caso solicitar una categoría.
+2. Para una colección, priorizar fichas enlazadas en el listado, datos ItemList y tarjetas repetidas. Mantener el filtro de la categoría. Nunca ampliar silenciosamente al dominio entero.
+3. Para portada, detectar enlaces a colecciones. En Shopify, probar el índice público de sitemaps y los mapas de productos dentro del presupuesto. Un sitemap de productos facilita localizar fichas e imágenes, pero por sí solo no demuestra pertenencia a una colección.
+4. Resolver datos Product y ProductGroup, arrays, objetos con @graph y variantes. Elegir como imagen principal la imagen de tarjeta asociada a la ficha cuando se audita el listado. Si se usa la imagen de ficha, mantener una cohorte independiente y señalar la fuente.
+5. En HTML genérico asociar cada imagen a un enlace de ficha verificable. Resolver rutas relativas y srcset según tamaño. Ignorar logotipos, banners, placeholders, sprites y vistas al pasar el ratón. Documentar la resolución descargada.
+6. Sin candidatos fiables, devolver `unsupported_store`. Ante denegación, detener esa fuente. Sin renderizado de JavaScript ni intento de eludir controles.
+
+## Cohorte y muestreo reproducible
+
+- Agrupar por colección, subfamilia observable, vista y tipo de fotografía. No inferir que compartir URL de categoría implica forma comparable. Ante varias opciones, ofrecer hasta cinco con nombre y recuento observado.
+- Deduplicar por ficha canónica antes de seleccionar. Conservar parámetros necesarios para identificar variantes. Eliminar sólo rastreadores conocidos. Una vista por producto, sin ponderar productos con más imágenes.
+- Ordenar por identificador estable y repartir hasta 30 posiciones uniformemente entre el primer y último índice. Para N candidatos y k mayor que uno, elegir `floor(i × (N−1)/(k−1))` para i desde 0 hasta k−1. Con uno, elegir el primero. Con cero, detener.
+- La primera tanda procesa hasta 20. Si hay más, el plan básico completa el resto dentro de los límites. El agente puede anticipar la segunda tanda ante poca evidencia. Nunca sustituir una anomalía por otra fotografía más típica.
+- Congelar el listado seleccionado antes de medir. Marcar como pendientes las entradas sin procesar. Al terminar asignar a cada una una medida válida o un único motivo de descarte, incluido `budget_exhausted` cuando proceda.
+- Una coincidencia exacta de imagen entre fichas conserva la primera por orden y marca las demás como `duplicate`. Parecido visual por sí solo no demuestra duplicidad.
+
+## Contabilidad
+
+`discovered` cuenta fichas únicas observadas en la cohorte, no el tamaño total de la tienda. `selected` es el tamaño del manifiesto. `valid + excluded = selected` al finalizar. Cobertura = válidas / seleccionadas. Con cero seleccionadas la cobertura queda sin valor. Informar de paginación incompleta y sesgo de selección.
+
+## Referencias de implementación
+
+[Mapa del sitio de Shopify](https://help.shopify.com/es/manual/promoting-marketing/seo/find-site-map) · [Product en Schema.org](https://schema.org/Product) · [Variantes de producto](https://developers.google.com/search/docs/appearance/structured-data/product-variants). Validar el comportamiento de cada adaptador con fixtures y pruebas autorizadas antes de declarar soporte.
