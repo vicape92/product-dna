@@ -80,3 +80,54 @@ def test_processing(tmp_path: Path, scenario: str) -> None:
             assert report["counts"]["valid"] == 11
     finally:
         db.db.close()
+
+
+def test_gallery_keeps_primary_and_diagnoses_details(tmp_path: Path) -> None:
+    from productdna.application.catalog import View
+    from productdna.domain.profiles import FrameExclusion
+
+    db = Store(tmp_path / "audit.db")
+    created = db.create("client", "key", "hash", "https://shop.example/", "basic")
+
+    class Gallery(Catalog):
+        def fetch(self, url: str, *, image: bool = False) -> bytes:
+            self.reads += 1
+            return url.encode()
+
+    reader = Gallery()
+
+    def listing(reader: Reader, url: str) -> tuple[Group, ...]:
+        items = tuple(
+            Product(
+                f"p{i:02}",
+                f"{url}products/{i}",
+                f"{url}{i}.jpg",
+                "full",
+                (View(f"{url}detail{i}", "detail"),),
+            )
+            for i in range(60)
+        )
+        return (Group("g", "Prueba", "collection_html", items),)
+
+    def segment(pid: str, data: bytes) -> tuple[Result, bytes, list[Point]]:
+        if b"detail" in data:
+            return FrameExclusion(pid, "edge_contact", 1000, 1500), b"", []
+        return (
+            Measurement(pid, 1000, 1500, (200, 150, 800, 1350), (100, 0, 0), 0),
+            b"jpeg",
+            [],
+        )
+
+    try:
+        auditor = Auditor(db, lambda _: reader, listing, segment, run_plan)
+        task = db.claim()
+        assert task
+        auditor.execute(task)
+        result = db.report(created["id"], created["token"])
+        assert result["score"] == 100
+        assert reader.reads == 30 and result["counts"]["valid"] == 15
+        photos = result["diagnostics"]["photos"]
+        assert sum(p["reason"] == "expected_detail_crop" for p in photos) == 15
+        assert {p["product_id"] for p in photos} >= {"p00", "p59"}
+    finally:
+        db.db.close()

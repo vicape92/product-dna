@@ -71,3 +71,7 @@ Ejemplo de nota válida · «La silueta incluye un asa extendida. Comprueba la v
 Máximo cuatro llamadas por auditoría, dos de planificación, una de revisión y una de redacción. Tope agregado propuesto de 8 000 tokens de texto de entrada y 1 200 de salida, además del límite de tres miniaturas. Reservar coste antes de llamar. Si no puede estimarse o se alcanza el límite configurado, pasar al plan básico. No reintentar indefinidamente.
 
 Emitir fase, acción aceptada, código de razón, tiempo, coste medido si existe y referencia de evidencia. Nunca mostrar razonamiento privado ni prompts completos. Comparar ambos modos sobre las mismas tiendas de prueba. A igualdad de manifiesto y mediciones deben producir exactamente la misma puntuación.
+
+## Flujo implementado de diagnóstico
+
+Al concluir las tandas se ejecutan las herramientas locales de calibración, síntesis, evaluación e inspección de casos. La síntesis recibe únicamente perfiles agregados y propone por vista una lista de comprobaciones por identificador. Se valida contra el catálogo del perfil. El servidor evalúa su conjunción y muestra el resultado adicional separado de todas las comprobaciones locales. La revisión recibe hasta tres casos dudosos con códigos efímeros, señales de borde, otras vistas y reglas incumplidas. Devuelve únicamente sugerencias tipadas. No se envían imágenes, enlaces, textos de la tienda ni identificadores originales. El modelo no altera las referencias, exclusiones ni la nota.

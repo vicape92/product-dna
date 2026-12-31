@@ -14,6 +14,7 @@ from productdna.api.routes import install
 from productdna.application.audit import Auditor, ReaderFactory
 from productdna.infrastructure.catalog import discover
 from productdna.infrastructure.network import Network
+from productdna.infrastructure.openrouter import OpenRouter
 from productdna.infrastructure.plan import run_plan
 from productdna.infrastructure.store import Store
 from productdna.infrastructure.vision import segment_evidence
@@ -33,7 +34,14 @@ def create_app(
     root = directory or Path(os.getenv("DATA_DIR", ".productdna"))
     root.mkdir(exist_ok=True, parents=True, mode=0o700)
     store = Store(root / "audits.sqlite3")
-    auditor = Auditor(store, factory, discover, segment_evidence, run_plan)
+    auditor = Auditor(
+        store,
+        factory,
+        discover,
+        segment_evidence,
+        run_plan,
+        agent_factory=OpenRouter.from_env,
+    )
     stopping = Event()
 
     def consume() -> None:

@@ -99,4 +99,6 @@ La petición de selección incluye `revision` y `group_id` del último estado. E
 
 El informe incluye `measurements` con dimensiones orientadas, `box` normalizada, polígono exterior `contour`, `product_url` y `asset_id`. La imagen se solicita con el mismo token. En alineación y color, `observed`, `reference` y `delta` son vectores. La interfaz presenta el valor calculado por el backend.
 
-La API sólo ejecuta el modo básico. Si se solicita asistencia devuelve el aviso `basic_fallback`. Las listas vacías de orígenes producen 422 antes de la cola. Las respuestas de error actuales incluyen código y posibilidad de reintento. Los textos se resuelven en el cliente.
+El modo `assisted` permite usar OpenRouter si está configurado. El informe indica el modo efectivo y los avisos `basic_fallback` o `review_unavailable` si procede. Las listas vacías de orígenes producen 422 antes de la cola. Las respuestas de error actuales incluyen código y posibilidad de reintento. Los textos se resuelven en el cliente.
+
+El informe añade `diagnostics` con versión, total de fotos seleccionadas, perfiles y evaluaciones. Cada perfil incluye tipo, soporte, identificadores de calibración, reglas y prioridades opcionales. Cada foto incluye ficha, tipo, marca de inferencia, estado, motivo y comprobaciones con valor, diferencia y cumplimiento. `policy_status` resume sólo las reglas seleccionadas por el agente. `review` es una sugerencia separada. Los contadores `photos_selected` y `photos_processed` incluyen las secundarias. Los contadores originales de cobertura se refieren a fichas.

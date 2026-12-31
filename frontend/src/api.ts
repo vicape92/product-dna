@@ -27,7 +27,33 @@ export interface Measurement {
   contour?: number[][];
   asset_id?: string;
 }
+type Mode = "basic" | "assisted";
+export interface Diagnostics {
+  version: string;
+  sampled: number;
+  profiles: {
+    role: string;
+    support: number;
+    priorities?: string[];
+    sample_ids?: string[];
+    rules: { id: string; reference: number; tolerance: number }[];
+  }[];
+  photos: {
+    id: string;
+    product_id: string;
+    role: string;
+    inferred?: boolean;
+    policy_status?: "consistent" | "uncertain" | "deviation" | "insufficient_evidence";
+    status: "consistent" | "deviation" | "uncertain" | "insufficient_evidence" | "unavailable";
+    reason: string;
+    review?: string | null;
+    checks: { id: string; observed: number; delta: number; passed: boolean }[];
+  }[];
+}
 export interface Report {
+  mode?: Mode;
+  warnings?: string[];
+  diagnostics?: Diagnostics;
   method_version: string;
   category?: string;
   source?: string;
@@ -66,7 +92,10 @@ export interface Status {
   revision: number;
   options?: { group_id: string; title: string; count: number }[];
   selection_expires_at?: string;
+  phase?: string;
   counts?: {
+    photos_processed?: number;
+    photos_selected?: number;
     processed: number;
     selected: number;
     valid: number;
@@ -125,11 +154,11 @@ async function request(
   return response;
 }
 
-export async function createAudit(url: string): Promise<Session> {
+export async function createAudit(url: string, mode: Mode = "basic"): Promise<Session> {
   const session = await (
     await request("", undefined, {
       url,
-      mode: "basic",
+      mode,
       allow_external_images: false,
     })
   ).json();

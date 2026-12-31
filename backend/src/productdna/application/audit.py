@@ -7,8 +7,10 @@ from secrets import token_urlsafe
 from time import monotonic
 from typing import Protocol
 
-from productdna.application.catalog import Group, Reader, sample
+from productdna.application.catalog import Group, Reader, gallery
+from productdna.application.diagnostics import Agent, diagnose
 from productdna.application.jobs import Conflict, Data, Missing
+from productdna.domain.profiles import FrameExclusion, Photo
 from productdna.domain.scoring import Exclusion, Measurement, Point, score
 
 type Result = Measurement | Exclusion
@@ -69,6 +71,7 @@ class Auditor:
         segment: Segmenter,
         plan: Plan,
         clock: Callable[[], float] = monotonic,
+        agent_factory: Callable[[], Agent | None] = lambda: None,
     ):
         self.store = store
         self.factory = factory
@@ -76,6 +79,7 @@ class Auditor:
         self.segment = segment
         self.plan = plan
         self.clock = clock
+        self.agent_factory = agent_factory
         self.waiting: dict[str, Session] = {}
 
     def clean(self) -> None:
@@ -135,7 +139,10 @@ class Auditor:
                     )
                     return
                 group = groups[0]
-            items = {p.product_id: p for p in sample(group.items)}
+            manifest = gallery(group.items)
+            slots = {f"p{i}": entry for i, entry in enumerate(manifest, 1)}
+            items = {p.product_id: p for p, _, primary in manifest if primary}
+            photos: list[Photo] = []
             results: list[Result] = []
             measurements: list[Data] = []
             fingerprints: set[bytes] = set()
@@ -148,17 +155,18 @@ class Auditor:
                 excluded=0,
             )
             assisted = task["mode"] == "assisted"
-            warnings = ["basic_fallback"] if assisted else []
+            agent = self.agent_factory() if assisted else None
+            warnings = ["basic_fallback"] if assisted and not agent else []
             advance(
                 "processing", {"counts": counts, "mode": "basic", "warnings": warnings}
             )
 
-            def process(pid: str) -> tuple[Result, bytes, list[Point]]:
+            def process(pid: str, image_url: str) -> tuple[Result, bytes, list[Point]]:
                 if limits:
                     return Exclusion(pid, limits[0]), b"", []
                 try:
                     check()
-                    data = reader.fetch(items[pid].image_url, image=True)
+                    data = reader.fetch(image_url, image=True)
                     check()
                 except ValueError as exc:
                     code = str(exc)
@@ -173,11 +181,27 @@ class Auditor:
                 fingerprints.add(key)
                 return self.segment(pid, data)
 
-            def measure(pid: str) -> None:
-                result, jpeg, contour = process(pid)
+            def measure(slot: str) -> None:
+                product, view, primary = slots[slot]
+                pid = product.product_id
+                result, jpeg, contour = process(pid, view.image_url)
                 asset = None
                 if isinstance(result, Measurement) and (reason := result.rejection()):
                     result = Exclusion(pid, reason)
+                role = view.role
+                inferred = role == "unknown" and isinstance(result, Measurement)
+                if inferred:
+                    role = "full"
+                photos.append(Photo(slot, pid, role, result, inferred))
+                counts.update(photos_processed=len(photos), photos_selected=len(slots))
+                if not primary:
+                    advance("processing", {"counts": counts})
+                    return
+                if role in ("detail", "model") and (
+                    isinstance(result, Measurement)
+                    or isinstance(result, FrameExclusion)
+                ):
+                    result = Exclusion(pid, role)
                 if isinstance(result, Measurement):
                     x, y, right, bottom = result.geometry.margins
                     asset_id = token_urlsafe(16)
@@ -202,6 +226,21 @@ class Auditor:
             def finish() -> tuple[str, ...]:
                 if [r.product_id for r in results] != list(items):
                     raise ValueError("invalid_manifest")
+
+                def can_call() -> bool:
+                    if self.store.current(job) != "processing":
+                        raise Conflict
+                    return self.clock() + 10 <= deadline and not limits
+
+                advance("processing", {"phase": "calibrating"})
+                diagnostics = diagnose(photos, agent, can_call)
+                if assisted and not diagnostics["assisted"]:
+                    warnings = ["basic_fallback"]
+                elif diagnostics["review_unavailable"]:
+                    warnings = ["review_unavailable"]
+                else:
+                    warnings = []
+                mode = "assisted" if diagnostics["assisted"] else "basic"
                 report = score(results, limitations=tuple(limits))
                 findings = [
                     asdict(f) | {"product_url": items[f.product_id].product_url}
@@ -212,17 +251,22 @@ class Auditor:
                     category=group.title,
                     source=group.source,
                     created_at=task["created_at"],
-                    mode="basic",
+                    mode=mode,
+                    diagnostics=diagnostics,
                     counts=counts,
                     measurements=measurements,
                     findings=findings,
                     excluded_by_reason=report.excluded_by_reason,
                     warnings=warnings,
                 )
-                advance(report.state, {}, payload)
+                advance(
+                    report.state,
+                    {"mode": mode, "warnings": warnings, "phase": "finished"},
+                    payload,
+                )
                 return tuple(f.id for f in report.findings)
 
-            self.plan(tuple(items), measure, finish, assisted=assisted)
+            self.plan(tuple(slots), measure, finish, assisted=assisted)
 
         try:
             run()

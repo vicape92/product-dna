@@ -110,7 +110,13 @@ def _measure(
 
 def analyze(product_id: str, data: bytes) -> WorkerOutput:
     try:
-        return _measure(product_id, *_prepare(data))
+        image, width, height = _prepare(data)
+        try:
+            return _measure(product_id, image, width, height)
+        except _Reject as error:
+            return WorkerOutput(
+                result=Exclusion(product_id, str(error)), frame=(width, height)
+            )
     except _Reject as error:
         reason = str(error)
     except Image.DecompressionBombError:

@@ -10,8 +10,13 @@ import {
 import { advice, format, formatValue, labels } from "./evidence";
 import { Overlay, Photo } from "./Overlay";
 
+import { DiagnosticsPanel } from "./DiagnosticsPanel";
+
 const reasons: Record<string, string> = {
   unavailable: "No disponible",
+  detail: "Detalle",
+  model: "Con modelo",
+  unknown_view: "Vista desconocida",
   person: "Persona",
   duplicate: "Duplicada",
   budget_exhausted: "Presupuesto agotado",
@@ -111,8 +116,13 @@ export function Results({
       <p>
         {host || <b>Ejemplo sintético</b>} · {source || "Catálogo"} ·{" "}
         {r.created_at && new Date(r.created_at).toLocaleString("es-ES") + " · "}
-        Modo básico · {r.method_version}
+        {r.mode === "assisted" ? "Modo asistido" : "Modo básico"} · {r.method_version}
       </p>
+      {r.warnings?.some(w => ["basic_fallback", "review_unavailable"].includes(w)) && (
+        <p role="status">
+          La revisión asistida no está disponible. Seguimos con las mediciones automáticas.
+        </p>
+      )}
       {r.state === "partial" && (
         <p role="alert">
           Muestra parcial · {r.limitations?.map(v => reasons[v] || v).join(", ")} ·{" "}
@@ -173,6 +183,7 @@ export function Results({
           ))}
         </div>
       </section>
+      {r.diagnostics && <DiagnosticsPanel data={r.diagnostics} />}
       {!excluded && f && <section className="comparison">{comparison}</section>}
       <h2>Cola de revisión</h2>
       <div className="tabs">

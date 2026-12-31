@@ -29,3 +29,7 @@ SQLite almacena el informe agregado, los eventos y los JPEG derivados en tablas 
 ## 011 · 2026-12-31 · Dimensiones de recursos de imagen
 
 La prueba de un listado estático devolvía cero fichas utilizables por emplear parámetros de dimensiones desconocidos. Se admiten `wid` y `hei` sólo en imágenes, con enteros decimales de 1 a 8192. Se conservan las listas cerradas de destinos y los límites de transferencia y píxeles decodificados. Revisar si otro CDN exige una sintaxis diferente. Véase la [regresión de parámetros de imagen](../backend/tests/test_network.py).
+
+## 012 · 2026-12-31 · Diagnóstico por vistas y agente acotado
+
+Una misma señal de borde admite interpretaciones distintas según la toma. Se añade views-v0.2 con perfiles por categoría, reglas reproducibles y revisión opcional de OpenRouter. Se prefiere un vocabulario de comprobaciones validado a ejecutar reglas arbitrarias generadas por el modelo. El coste es reducir el número de fichas cuando se reservan fotos secundarias y dejar casos sin clasificar si faltan etiquetas. Revisar con categorías etiquetadas por profesionales. Véanse [muestreo](DISCOVERY.md), [puntuación](SCORING.md) y [pruebas del proveedor](../backend/tests/test_openrouter.py).

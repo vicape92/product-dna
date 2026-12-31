@@ -3,6 +3,7 @@
 import json
 import re
 from collections.abc import Iterator
+from dataclasses import dataclass, replace
 from hashlib import sha256
 from html.parser import HTMLParser
 from typing import Any
@@ -10,7 +11,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 
 from defusedxml.ElementTree import fromstring
 
-from productdna.application.catalog import Group, Product, Reader
+from productdna.application.catalog import Group, Product, Reader, Role, View
 
 
 def identifier(value: str) -> str:
@@ -60,11 +61,43 @@ def _image(attrs: dict[str, str]) -> str:
     ]
 
 
+@dataclass(frozen=True)
+class _Card:
+    href: str
+    images: tuple[View, ...]
+    variant: object
+
+
+def _role(*labels: str) -> Role:
+    """Sólo etiquetas explícitas. Ante señales contradictorias se conserva la duda."""
+    matches: set[Role] = set()
+    for label in labels:
+        text = re.sub(r"[\s_-]+", " ", label.casefold()).strip()
+        if text in ("full", "completa", "completo") or re.search(
+            r"\b(full (view|product|shot)|vista completa|producto (completo|entero))\b",
+            text,
+        ):
+            matches.add("full")
+        if re.search(
+            r"\b(close ?up|primer plano)\b|^(?:foto de |vista de )?(detalle|detail)\b",
+            text,
+        ):
+            matches.add("detail")
+        if text in ("model", "modelo") or re.search(
+            r"\b(on model|model (wearing|holding)|"
+            r"(?:con|en) modelo|modelo (con|llevando))\b",
+            text,
+        ):
+            matches.add("model")
+    return matches.pop() if len(matches) == 1 else "unknown"
+
+
 class Listing(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
         self.shopify = False
-        self.cards: list[tuple[str, str]] = []
+        self.cards: list[_Card] = []
+        self.link: dict[str, str] = {}
         self.collections: dict[str, str] = {}
         self.scripts: list[str] = []
         self.href = ""
@@ -81,6 +114,7 @@ class Listing(HTMLParser):
             self.shopify = True
         if tag == "a":
             self.href = a.get("href", "")
+            self.link = a
             self.label = ""
         if tag == "img" and self.href:
             src = _image(a)
@@ -91,7 +125,23 @@ class Listing(HTMLParser):
                 src + " " + a.get("class", ""),
                 re.I,
             ):
-                self.cards.append((self.href, src))
+                role = _role(
+                    a.get("alt", ""),
+                    a.get("aria-label", ""),
+                    a.get("title", ""),
+                    a.get("data-view", ""),
+                    self.link.get("data-view", ""),
+                )
+                variant = tuple(
+                    a.get(k) or self.link.get(k, "")
+                    for k in (
+                        "data-variant-id",
+                        "data-variant",
+                        "data-sku",
+                        "data-color",
+                    )
+                )
+                self.cards.append(_Card(self.href, (View(src, role),), variant))
         if tag == "script":
             self.ld = a.get("type") == "application/ld+json"
 
@@ -112,19 +162,30 @@ class Listing(HTMLParser):
             self.href = ""
 
 
-def _products(node: Any, in_list: bool = False) -> Iterator[tuple[str, str]]:
+def _json_image(value: Any) -> View:
+    if isinstance(value, str):
+        return View(value)
+    if isinstance(value, dict) and isinstance(value.get("url"), str):
+        labels = (value.get(k) for k in ("caption", "description", "name"))
+        return View(value["url"], _role(*(v for v in labels if isinstance(v, str))))
+    return View("")
+
+
+def _products(node: Any, in_list: bool = False) -> Iterator[_Card]:
     if isinstance(node, list):
         for entry in node:
             yield from _products(entry, in_list)
     elif isinstance(node, dict):
         if in_list and node.get("@type") in ("Product", "ProductGroup"):
-            src = node.get("image")
-            if isinstance(src, list) and src:
-                src = src[0]
-            if isinstance(src, dict):
-                src = src.get("url")
-            if isinstance(src, str) and isinstance(node.get("url"), str):
-                yield node["url"], src
+            raw = node.get("image")
+            images = (
+                tuple(_json_image(v) for v in raw)
+                if isinstance(raw, list)
+                else (_json_image(raw),)
+            )
+            if images and isinstance(node.get("url"), str):
+                # Cada objeto JSON-LD delimita su galería, incluso con URL compartida.
+                yield _Card(node["url"], images, object())
         for key in ("@graph", "itemListElement", "item", "hasVariant"):
             if key in node:
                 yield from _products(node[key], in_list or key == "itemListElement")
@@ -138,7 +199,7 @@ def _listing(reader: Reader, url: str) -> Listing:
 
 
 def _group(reader: Reader, url: str, title: str, page: Listing) -> Group | None:
-    structured: list[tuple[str, str]] = []
+    structured: list[_Card] = []
     for script in page.scripts:
         try:
             structured.extend(_products(json.loads(script)))
@@ -146,9 +207,11 @@ def _group(reader: Reader, url: str, title: str, page: Listing) -> Group | None:
             continue
     for source, cards in (("collection_html", page.cards), ("item_list", structured)):
         items: dict[str, Product] = {}
-        for href, src in cards:
-            product = _allowed(reader, url, href)
-            image = _allowed(reader, url, src, image=True)
+        variants: dict[str, object] = {}
+        for card in cards:
+            product = _allowed(reader, url, card.href)
+            first = card.images[0]
+            image = _allowed(reader, url, first.image_url, image=True)
             if product and image:
                 parts = urlsplit(product)
                 query = urlencode(
@@ -162,9 +225,29 @@ def _group(reader: Reader, url: str, title: str, page: Listing) -> Group | None:
                 canonical = reader.validate(
                     parts._replace(query=query, fragment="").geturl()
                 )
-                items.setdefault(
-                    canonical, Product(identifier(canonical), canonical, image)
-                )
+                if canonical not in items:
+                    items[canonical] = Product(
+                        identifier(canonical), canonical, image, first.role
+                    )
+                    variants[canonical] = card.variant
+                if variants[canonical] != card.variant:
+                    continue
+                item = items[canonical]
+                seen = {item.image_url, *(v.image_url for v in item.views)}
+                views = list(item.views)
+                for view in card.images:
+                    if len(views) == 5:
+                        break
+                    src = (
+                        image
+                        if view is first
+                        else _allowed(reader, url, view.image_url, image=True)
+                    )
+                    if src and src not in seen:
+                        seen.add(src)
+                        views.append(View(src, view.role))
+                if len(views) > len(item.views):
+                    items[canonical] = replace(item, views=tuple(views))
         if items:
             return Group(identifier(url), title, source, tuple(items.values()))
     return None

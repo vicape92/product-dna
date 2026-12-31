@@ -1,4 +1,788 @@
 {
+  "diagnostics": {
+    "version": "views-v0.2",
+    "sampled": 19,
+    "profiles": [
+      {
+        "role": "full",
+        "support": 10,
+        "sample_ids": [
+          "p1",
+          "p10",
+          "p2",
+          "p3",
+          "p4",
+          "p5",
+          "p6",
+          "p7",
+          "p8",
+          "p9"
+        ],
+        "rules": [
+          {
+            "id": "edge_frequency",
+            "reference": 0.0,
+            "tolerance": 0.25
+          },
+          {
+            "id": "resolution",
+            "reference": 1500.0,
+            "tolerance": 120.0
+          },
+          {
+            "id": "ratio",
+            "reference": 1.0,
+            "tolerance": 0.05
+          },
+          {
+            "id": "scale",
+            "reference": 0.78,
+            "tolerance": 0.075
+          },
+          {
+            "id": "alignment",
+            "reference": 0.0,
+            "tolerance": 0.05
+          },
+          {
+            "id": "margin",
+            "reference": 0.11,
+            "tolerance": 0.04
+          }
+        ],
+        "priorities": []
+      },
+      {
+        "role": "detail",
+        "support": 8,
+        "sample_ids": [
+          "p11",
+          "p12",
+          "p13",
+          "p14",
+          "p15",
+          "p16",
+          "p17",
+          "p18"
+        ],
+        "rules": [
+          {
+            "id": "edge_frequency",
+            "reference": 1.0,
+            "tolerance": 0.25
+          },
+          {
+            "id": "resolution",
+            "reference": 1500.0,
+            "tolerance": 120.0
+          },
+          {
+            "id": "ratio",
+            "reference": 1.0,
+            "tolerance": 0.05
+          }
+        ],
+        "priorities": []
+      }
+    ],
+    "photos": [
+      {
+        "id": "p1",
+        "product_id": "p1",
+        "role": "full",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "within_rules",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "scale",
+            "observed": 0.78,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "alignment",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "margin",
+            "observed": 0.11,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p2",
+        "product_id": "p2",
+        "role": "full",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "within_rules",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "scale",
+            "observed": 0.76,
+            "delta": -0.020000000000000018,
+            "passed": true
+          },
+          {
+            "id": "alignment",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "margin",
+            "observed": 0.12,
+            "delta": 0.009999999999999995,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p3",
+        "product_id": "p3",
+        "role": "full",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "within_rules",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "scale",
+            "observed": 0.8,
+            "delta": 0.020000000000000018,
+            "passed": true
+          },
+          {
+            "id": "alignment",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "margin",
+            "observed": 0.1,
+            "delta": -0.009999999999999995,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p4",
+        "product_id": "p4",
+        "role": "full",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "within_rules",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "scale",
+            "observed": 0.78,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "alignment",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "margin",
+            "observed": 0.11,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p5",
+        "product_id": "p5",
+        "role": "full",
+        "inferred": false,
+        "status": "deviation",
+        "reason": "outside_rules",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "scale",
+            "observed": 0.74,
+            "delta": -0.040000000000000036,
+            "passed": true
+          },
+          {
+            "id": "alignment",
+            "observed": 0.07,
+            "delta": 0.07,
+            "passed": false
+          },
+          {
+            "id": "margin",
+            "observed": 0.06,
+            "delta": -0.05,
+            "passed": false
+          }
+        ]
+      },
+      {
+        "id": "p6",
+        "product_id": "p6",
+        "role": "full",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "within_rules",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "scale",
+            "observed": 0.82,
+            "delta": 0.039999999999999925,
+            "passed": true
+          },
+          {
+            "id": "alignment",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "margin",
+            "observed": 0.09,
+            "delta": -0.020000000000000004,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p7",
+        "product_id": "p7",
+        "role": "full",
+        "inferred": false,
+        "status": "deviation",
+        "reason": "outside_rules",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "scale",
+            "observed": 0.48,
+            "delta": -0.30000000000000004,
+            "passed": false
+          },
+          {
+            "id": "alignment",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "margin",
+            "observed": 0.26,
+            "delta": 0.15000000000000002,
+            "passed": false
+          }
+        ]
+      },
+      {
+        "id": "p8",
+        "product_id": "p8",
+        "role": "full",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "within_rules",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "scale",
+            "observed": 0.78,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "alignment",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "margin",
+            "observed": 0.11,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p9",
+        "product_id": "p9",
+        "role": "full",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "within_rules",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "scale",
+            "observed": 0.8,
+            "delta": 0.020000000000000018,
+            "passed": true
+          },
+          {
+            "id": "alignment",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "margin",
+            "observed": 0.1,
+            "delta": -0.009999999999999995,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p10",
+        "product_id": "p10",
+        "role": "full",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "within_rules",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "scale",
+            "observed": 0.78,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "alignment",
+            "observed": 0.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "margin",
+            "observed": 0.11,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p11",
+        "product_id": "p1",
+        "role": "detail",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "expected_detail_crop",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p12",
+        "product_id": "p2",
+        "role": "detail",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "expected_detail_crop",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p13",
+        "product_id": "p3",
+        "role": "detail",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "expected_detail_crop",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p14",
+        "product_id": "p4",
+        "role": "detail",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "expected_detail_crop",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p15",
+        "product_id": "p5",
+        "role": "detail",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "expected_detail_crop",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p16",
+        "product_id": "p6",
+        "role": "detail",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "expected_detail_crop",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p17",
+        "product_id": "p7",
+        "role": "detail",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "expected_detail_crop",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p18",
+        "product_id": "p8",
+        "role": "detail",
+        "inferred": false,
+        "status": "consistent",
+        "reason": "expected_detail_crop",
+        "checks": [
+          {
+            "id": "edge_frequency",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "resolution",
+            "observed": 1500,
+            "delta": 0.0,
+            "passed": true
+          },
+          {
+            "id": "ratio",
+            "observed": 1.0,
+            "delta": 0.0,
+            "passed": true
+          }
+        ]
+      },
+      {
+        "id": "p19",
+        "product_id": "p9",
+        "role": "unknown",
+        "inferred": false,
+        "status": "uncertain",
+        "reason": "unknown_view",
+        "checks": []
+      }
+    ],
+    "assisted": false,
+    "review_unavailable": false
+  },
   "state": "completed",
   "selected": 24,
   "valid": 18,

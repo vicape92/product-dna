@@ -21,6 +21,10 @@ for (const width of [360, 768, 1440]) {
     await expect(
       page.getByText("100 %", { exact: true }).first(),
     ).toBeVisible();
+    await page.getByText("Ver las 19 vistas y sus comprobaciones").click();
+    await page.getByText("p1 · p11 · Detalle").click();
+    await expect(page.getByText("Recorte habitual en fotos de detalle").first()).toBeVisible();
+    await page.getByText("Ver las 19 vistas y sus comprobaciones").click();
     const row = page.locator(".review-row").first();
     await row.focus();
     await page.keyboard.press("Enter");

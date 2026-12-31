@@ -31,3 +31,9 @@ Objetivo inicial · obtener una muestra defendible de una única categoría sin 
 ## Comprobación de compatibilidad de visual-v0.1
 
 En el listado español de bolsos de mujer de Mango, antes de admitir los parámetros de dimensiones del CDN se rechazaban todas las URLs de imagen. Después se identificaron ocho fichas con foto de tarjeta. La política de selección se mantiene. Se conserva la primera vista admitida por ficha, incluso si después se descarta al medir. No se han incorporado fotografías ni HTML de terceros a las pruebas.
+
+## views-v0.2 · Muestra de galería por categoría
+
+Se procesa una categoría elegida por trabajo para conservar su presupuesto y evitar mezclar catálogos. Se conserva la tarjeta principal y se recogen hasta cinco alternativas distintas de la misma variante. Las etiquetas explícitas de vista, texto alternativo y metadatos estructurados aportan señales de producto completo, detalle o modelo. Un nombre de archivo, el orden y el contacto con el borde no demuestran la intención. Ante etiquetas ausentes o contradictorias la vista queda desconocida. Un contorno aislado medible permite estimar producto completo y se marca como inferencia en el informe. Esta heurística puede confundirse con un detalle aislado.
+
+Antes se tomaba una sola foto por ficha. Ahora se reparten hasta 30 fotos entre principales y vistas de diagnóstico, con una alternativa por tipo distinto y como máximo una alternativa sin etiquetar por ficha. Se muestrean uniformemente las fichas del conjunto ordenado y se reserva espacio para las vistas manteniendo al menos diez fichas si existen. Con 60 productos que ofrecen vista completa y detalle se toman 15 fichas y 15 detalles. Las alternativas nunca sustituyen la foto principal ni aportan peso extra a la nota. La representatividad se limita a las fichas observadas en el listado accesible.

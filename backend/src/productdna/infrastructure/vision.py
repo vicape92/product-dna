@@ -7,6 +7,7 @@ from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict
 
+from productdna.domain.profiles import FrameExclusion
 from productdna.domain.scoring import Exclusion, Measurement, Point
 
 MAX_BYTES = 8 * 1024**2
@@ -19,6 +20,7 @@ class WorkerOutput(BaseModel):
         ser_json_bytes="base64", val_json_bytes="base64", allow_inf_nan=False
     )
     result: Result
+    frame: tuple[int, int] | None = None
     thumbnail: bytes = b""
     contour: list[Point] = []
 
@@ -54,6 +56,8 @@ def segment_evidence(product_id: str, data: bytes) -> Evidence:
     except (subprocess.CalledProcessError, ValueError, OSError):
         return Exclusion(product_id, "decoder_failed"), b"", []
 
+    if output.frame and isinstance(output.result, Exclusion):
+        return FrameExclusion(product_id, output.result.reason, *output.frame), b"", []
     return (
         replace(output.result, product_id=product_id),
         output.thumbnail,

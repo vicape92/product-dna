@@ -60,3 +60,13 @@ Recopilar muestras autorizadas por categoría. Dos profesionales etiquetan por s
 La primera implementación estima la mediana periférica y toma como primer plano los píxeles a más de 22 ΔE76. Conserva la mayor componente 8-conexa y excluye la imagen si otra alcanza el 5 % del área principal. La dilatación para medir fondo usa un núcleo de 5 × 5. Se rechazan polígonos degenerados. Estos umbrales requieren calibración.
 
 En la [prueba de contraste](../backend/tests/test_vision.py), sobre blanco se conserva el asa de un objeto oscuro y se omite una sombra gris clara. Al cambiar el objeto a gris claro se descarta por contraste insuficiente. La clasificación semántica de personas, estilos y vistas sigue pendiente. Limitar los orígenes admitidos a colecciones comparables verificadas.
+
+## Diagnóstico views-v0.2 junto al índice visual-v0.1
+
+Cada tipo de vista usa entre ocho y doce productos distintos de la categoría elegida, espaciados uniformemente por identificador estable. Cada regla requiere ocho observaciones de su señal. Se congelan las referencias antes de evaluar todas las fotos, incluidas las de calibración. Los identificadores de referencia figuran en el informe. Esta comparación interna no constituye una validación independiente.
+
+- La frecuencia de contacto con el borde se compara con el indicador individual 0 o 1 y tolerancia de 0,25. Un detalle con borde resulta habitual si al menos el 75 % de sus referencias tiene contacto y cumple las demás reglas. En una vista completa se revisa el posible recorte incluso cuando sea frecuente. Si la intención es desconocida se conserva la duda.
+- Para las demás señales se usa mediana y tolerancia de tres desviaciones absolutas medianas, con mínimos experimentales de 120 px en lado largo, 0,05 en proporción, 0,075 en escala, 0,05 en distancia al centro del lienzo y 0,04 en margen. Para resolución sólo cuentan déficits. Las tres últimas señales geométricas se reservan al producto completo.
+- Antes, ocho primeros planos etiquetados con contacto en el borde acababan en ocho descartes técnicos. Ahora pueden ser coherentes en su propio perfil sin entrar en la nota de producto completo. Siete referencias no establecen una regla. Ver [pruebas de perfiles](../backend/tests/test_profiles.py).
+
+Los pesos y distancias del índice visual-v0.1 se conservan. Se distingue la versión de selección y diagnóstico porque puede cambiar la muestra principal. Las reglas son experimentales y requieren calibración humana.

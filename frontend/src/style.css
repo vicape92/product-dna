@@ -533,3 +533,55 @@ dialog .comparison {
     border: 2px solid Highlight;
   }
 }
+.assisted {
+  margin-top: 12px;
+  min-height: 44px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  cursor: pointer;
+}
+.assisted input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  accent-color: var(--accent);
+}
+.assisted input:focus-visible {
+  outline: 3px solid var(--accent) !important;
+}
+#provider {
+  font-size: 13px;
+  margin-top: 0;
+}
+.diagnostics {
+  margin: 24px 0;
+  background: white;
+  padding: clamp(16px, 3vw, 32px);
+  border-radius: 16px;
+  font-size: 14px;
+}
+.diagnostics h3 {
+  margin: 24px 0 12px;
+}
+.diagnostics details {
+  border-bottom: 1px solid var(--line);
+}
+.diagnostics details[open] {
+  padding-bottom: 16px;
+}
+.diagnostics summary {
+  cursor: pointer;
+  padding: 14px 0;
+  font-weight: 600;
+}
+.diagnostics summary span {
+  display: inline-block;
+  margin-left: 12px;
+}
+.diagnostics aside {
+  margin-top: 16px;
+  border-left: 3px solid var(--accent);
+  background: #f3f5ff;
+  padding: 12px;
+}

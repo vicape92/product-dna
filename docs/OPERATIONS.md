@@ -53,4 +53,10 @@ docker run --rm --name productdna -p 127.0.0.1:8000:8000 -v productdna-data:/dat
 
 El contenedor ejecuta un consumidor, UID 10001, con directorio privado en /data. En desarrollo sin Docker se usa backend/.productdna. Las listas de hosts se indican separadas por comas, sin esquema, puerto ni rutas. La aplicación no tiene dominios preautorizados. Mantener el acceso local hasta aprobar los controles de salida y revisar el registro del proxy. El origen web debe ser exacto cuando la web y API se sirven por separado.
 
-El cliente consulta el estado cada cinco segundos y la API ofrece además SSE. El grafo local programa las mediciones en tandas de 20 y hasta 10 adicionales. Una solicitud assisted vuelve al modo básico con el aviso basic_fallback. No hay proveedor de inferencia externo conectado. El límite de 180 segundos se comprueba entre operaciones. Una operación en curso puede tardar hasta su propio límite en devolver el control.
+El cliente consulta el estado cada cinco segundos y la API ofrece además SSE. El grafo local programa las mediciones en tandas de 20 y hasta 10 adicionales. Con el proveedor desactivado, una solicitud assisted vuelve al modo básico con el aviso basic_fallback. El límite de 180 segundos se comprueba entre operaciones. Una operación en curso puede tardar hasta su propio límite en devolver el control.
+
+## OpenRouter opcional
+
+En el servidor configurar `LLM_PROVIDER=openrouter`, `LLM_MODEL` con el identificador de un modelo de texto compatible con salida JSON en formato proveedor/modelo y `MAX_AI_COST_PER_AUDIT` en USD. El valor cero desactiva las llamadas. Inyectar `OPENROUTER_API_KEY` mediante el gestor de secretos. Si se especifica `LLM_API_KEY`, tiene prioridad. Nunca usar variables VITE para estas credenciales.
+
+El adaptador admite una llamada de síntesis y otra de revisión, cada una de hasta 600 tokens de salida y diez segundos. Usa el endpoint fijo de OpenRouter, desactiva rutas de respaldo, rechaza recogida de datos por proveedores y limita el precio por millón de tokens, sin tarifa por petición. Verificar precios y topes de la cuenta antes de habilitar tráfico de pago. La suite usa un transporte simulado. No acredita disponibilidad ni coste real de un modelo concreto.

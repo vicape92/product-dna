@@ -114,3 +114,83 @@ def test_relative_product_link() -> None:
     reader = Reader({"/bags": '<a href="products/bag"><img src="photo.jpg"></a>'})
     (group,) = discover(reader, ROOT + "bags")
     assert group.items[0].product_url == ROOT + "products/bag"
+
+
+def test_gallery_keeps_first_and_separates_variants() -> None:
+    html = """
+    <a href="/products/b?variant=red&utm_source=x">
+      <img alt="Detalle del cierre" src="/detail.jpg">
+      <img data-view="full" srcset="/sm.jpg 100w, /big.jpg 1200w">
+      <img data-view="full" src="/detail.jpg">
+      <img alt="On model" src="/hover.jpg">
+      <img alt="Vista completa" src="https://invalid.example/photo">
+    </a>
+    <a href="/products/b?variant=red">
+      <img src="/big.jpg">
+      <img alt="Bolso con modelo" src="/model.jpg">
+    </a>
+    <a href="/products/b?variant=blue"><img src="/blue.jpg"></a>"""
+    reader = Reader({"/bags": html})
+    (group,) = discover(reader, ROOT + "bags")
+    red, blue = group.items
+    assert (red.image_url, red.role) == (ROOT + "detail.jpg", "detail")
+    assert [(v.image_url, v.role) for v in red.views] == [
+        (ROOT + "big.jpg", "full"),
+        (ROOT + "model.jpg", "model"),
+    ]
+    assert blue.role == "unknown" and not blue.views
+    assert reader.calls == [ROOT + "bags"]
+
+
+def test_variant_metadata_and_gallery_limit() -> None:
+    html = '<a href="/p/a" data-variant-id="red"><img src="/a.jpg"></a>'
+    html += '<a href="/p/a" data-variant-id="blue"><img src="/b.jpg"></a>'
+    html += '<a href="/p/a" data-variant-id="red">'
+    html += "".join(f'<img src="/{i}.jpg">' for i in range(10)) + "</a>"
+    (group,) = discover(Reader({"/bags": html}), ROOT + "bags")
+    (item,) = group.items
+    assert [v.image_url for v in item.views] == [ROOT + f"{i}.jpg" for i in range(5)]
+
+
+@pytest.mark.parametrize(
+    ("attrs", "expected"),
+    [
+        ('alt="Bolso modelo 42 con detalles de piel"', "unknown"),
+        ('alt="VISTA COMPLETA del bolso"', "full"),
+        ('alt="Close-up of the zip"', "detail"),
+        ('data-view="on-model"', "model"),
+        ('alt="Model wearing a bag"', "model"),
+        ('data-view="detail" alt="Vista completa"', "unknown"),
+        ('class="full" alt="Vista 1"', "unknown"),
+    ],
+)
+def test_role_needs_unambiguous_metadata(attrs: str, expected: str) -> None:
+    html = f'<a href="/p/a"><img src="/detail-model.jpg" {attrs}></a>'
+    (group,) = discover(Reader({"/bags": html}), ROOT + "bags")
+    assert group.items[0].role == expected
+
+
+def test_jsonld_gallery_does_not_absorb_variants() -> None:
+    html = """<script type="application/ld+json">
+    {"@type":"ItemList", "itemListElement":[
+      {"@type":"ProductGroup", "url":"/p/a", "image":[
+        {"url":"/a.jpg", "caption":"On model"},
+        {"url":"/b.jpg", "description":"Close up"},
+        "/c.jpg"
+      ], "hasVariant":[
+        {"@type":"Product", "url":"/p/a", "image":"/other.jpg"}
+      ]}
+    ]}</script>"""
+    (group,) = discover(Reader({"/bags": html}), ROOT + "bags")
+    (item,) = group.items
+    assert (item.image_url, item.role) == (ROOT + "a.jpg", "model")
+    assert [(v.image_url, v.role) for v in item.views] == [
+        (ROOT + "b.jpg", "detail"),
+        (ROOT + "c.jpg", "unknown"),
+    ]
+
+
+def test_product_description_does_not_imply_crop() -> None:
+    html = '<a href="/p/a"><img src="/a.jpg" alt="Bolso con detalle de piel"></a>'
+    (group,) = discover(Reader({"/bags": html}), ROOT + "bags")
+    assert group.items[0].role == "unknown"

@@ -59,15 +59,15 @@ function Intro({
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const url = safeLink(
-      String(new FormData(event.currentTarget).get("url")).trim(),
-    );
+    const form = new FormData(event.currentTarget);
+    const url = safeLink(String(form.get("url")).trim());
+    const mode = form.has("assisted") ? "assisted" : "basic";
     if (!url)
       return setError("Introduce una URL HTTPS pública sin credenciales.");
     setBusy(true);
     setError("");
     try {
-      onStart(await createAudit(url), new URL(url).hostname);
+      onStart(await createAudit(url, mode), new URL(url).hostname);
     } catch (e) {
       setError(message((e as Error).message));
       setBusy(false);
@@ -104,6 +104,14 @@ function Intro({
           <p className="privacy">
             <LockKeyhole size={15} /> Informe privado durante 24 h. Sin envío de
             imágenes a terceros.
+          </p>
+          <label className="assisted">
+            <input type="checkbox" name="assisted" disabled={busy} aria-describedby="provider" />
+            Activar revisión asistida con OpenRouter
+          </label>
+          <p id="provider">
+            Si lo activas, OpenRouter recibirá solo métricas, sin fotos. Sus
+            sugerencias no cambian la nota. Si falla, seguimos en modo local.
           </p>
         </form>
         <button className="link" disabled={busy} onClick={onExample}>
@@ -222,7 +230,7 @@ function Progress({
       <p>
         {host} · {Math.floor((now - started) / 1000)} s
       </p>
-      <h1 aria-live="polite">{expired ? "Informe caducado" : stages[state]}</h1>
+      <h1 aria-live="polite">{expired ? "Informe caducado" : status.phase === "calibrating" && state === "processing" ? "Comparando las vistas" : stages[state]}</h1>
       {expired && <p>{errors["404"]}</p>}
       {state === "failed" && <p role="alert">{message(status.error?.code)}</p>}
       {!ended &&
@@ -259,9 +267,10 @@ function Progress({
           <>
             <progress
               aria-label="Procesamiento"
-              max={counts?.selected || 1}
-              value={counts?.selected ? counts.processed : undefined}
+              max={counts?.photos_selected || counts?.selected || 1}
+              value={counts?.selected ? counts.photos_processed ?? counts.processed : undefined}
             />
+            {counts?.photos_selected && counts.photos_selected > counts.selected && (<p>{counts.photos_processed} de {counts.photos_selected} fotos de galería procesadas</p>)}
             {!!counts?.selected && (
               <p>
                 {counts.processed} de {counts.selected} procesadas ·{" "}

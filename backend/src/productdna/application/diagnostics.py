@@ -1,0 +1,149 @@
+"""Herramientas locales y decisiones acotadas del agente."""
+
+from collections.abc import Callable
+from dataclasses import asdict
+from typing import Literal, Protocol
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from productdna.domain.profiles import Photo, calibrate, evaluate
+
+from .jobs import Data
+
+
+class Agent(Protocol):
+    def ask(self, stage: Literal["synthesis", "review"], facts: Data) -> object: ...
+
+
+class Decision(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+
+class Priority(Decision):
+    role: str
+    rule_ids: list[str] = Field(min_length=1, max_length=6)
+
+
+class Synthesis(Decision):
+    rules: list[Priority] = Field(min_length=1, max_length=3)
+
+
+class Review(Decision):
+    id: str
+    verdict: Literal["likely_detail", "possible_crop", "uncertain"]
+
+
+class Reviews(Decision):
+    reviews: list[Review] = Field(min_length=1, max_length=3)
+
+
+def synthesize(agent: Agent, profiles: list[Data]) -> dict[str, list[str]]:
+    facts = [
+        dict(role=p["role"], support=p["support"], rules=list(p["rules"]))
+        for p in profiles
+    ]
+    answer = Synthesis.model_validate(agent.ask("synthesis", {"profiles": facts}))
+    allowed = {p["role"]: {r["id"] for r in p["rules"]} for p in profiles}
+    priorities: dict[str, list[str]] = {}
+    for proposal in answer.rules:
+        ids = proposal.rule_ids
+        if (
+            proposal.role in priorities
+            or len(set(ids)) != len(ids)
+            or not set(ids) <= allowed.get(proposal.role, set())
+        ):
+            raise ValueError("unapproved_rule")
+        priorities[proposal.role] = ids
+    return priorities
+
+
+def inspect_case(row: Photo, photos: list[Photo], assessment: Data) -> Data:
+    return {
+        "id": row.id,
+        "role": row.role,
+        "reason": assessment["reason"],
+        "edge": row.edge,
+        "other_roles": sorted(
+            {
+                p.role
+                for p in photos
+                if p.product_id == row.product_id and p.id != row.id
+            }
+        ),
+        "failed_rules": [c["id"] for c in assessment["checks"] if not c["passed"]],
+    }
+
+
+def diagnose(
+    photos: list[Photo], agent: Agent | None, allowed: Callable[[], bool]
+) -> Data:
+    frozen = calibrate(photos)
+    profiles = [asdict(p) for p in frozen]
+    priorities: dict[str, list[str]] = {}
+    failed = False
+    if agent and profiles and allowed():
+        try:
+            priorities = synthesize(agent, profiles)
+        except (ValueError, OSError):
+            failed = True
+    for p in profiles:
+        p["priorities"] = priorities.get(p["role"], [])
+    rows: list[Data] = []
+    cases: list[Data] = []
+    for photo in photos:
+        assessment = asdict(evaluate(photo, frozen))
+        rows.append(
+            dict(
+                id=photo.id,
+                product_id=photo.product_id,
+                role=photo.role,
+                inferred=photo.inferred,
+                **assessment,
+            )
+        )
+        selected = priorities.get(photo.role, [])
+        if selected:
+            checks = {c["id"]: c["passed"] for c in assessment["checks"]}
+            if not set(selected) <= checks.keys():
+                status = "insufficient_evidence"
+            elif assessment["status"] == "uncertain":
+                status = "uncertain"
+            elif all(checks[k] for k in selected):
+                status = "consistent"
+            else:
+                status = "deviation"
+            rows[-1]["policy_status"] = status
+        if assessment["status"] == "uncertain":
+            cases.append(inspect_case(photo, photos, assessment))
+    verdicts: dict[str, str] = {}
+    if agent and cases and allowed():
+        try:
+            cases.sort(
+                key=lambda c: (
+                    c["reason"] != "possible_crop",
+                    not set(c["failed_rules"]).intersection(
+                        priorities.get(c["role"], [])
+                    ),
+                )
+            )
+            offered = cases[:3]
+            answer = Reviews.model_validate(agent.ask("review", {"cases": offered}))
+            proposed: dict[str, str] = {r.id: r.verdict for r in answer.reviews}
+            if len(proposed) != len(answer.reviews) or not proposed.keys() <= {
+                c["id"] for c in offered
+            }:
+                raise ValueError("unapproved_case")
+            verdicts = proposed
+        except (ValueError, OSError):
+            failed = True
+    for row in rows:
+        if row["id"] in verdicts:
+            row["review"] = verdicts[row["id"]]
+    return dict(
+        version="views-v0.2",
+        sampled=len(photos),
+        profiles=profiles,
+        photos=rows,
+        assisted=bool(priorities or verdicts),
+        review_unavailable=failed,
+    )

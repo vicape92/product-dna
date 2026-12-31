@@ -57,3 +57,12 @@ it("conserva la escala de la muestra sintética y expresa el cambio en puntos", 
   });
   expect(formatValue("scale", example.findings[0].delta, true)).toBe("−30 pp");
 });
+
+it("habilita las sugerencias sin autorizar imágenes", async () => {
+  const request = vi.fn().mockResolvedValue(Response.json({id:"job",token:"example"}));
+  vi.stubGlobal("fetch", request);
+  await createAudit("https://tienda.example/", "assisted");
+  expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({
+    url:"https://tienda.example/", mode:"assisted", allow_external_images:false
+  });
+});

@@ -152,3 +152,16 @@ def test_ambiguous_line_has_no_polygon() -> None:
     image = Image.new("RGB", (40, 40), "white")
     ImageDraw.Draw(image).line((20, 5, 20, 34), fill="black")
     assert segment("a", _encode(image)) == Exclusion("a", "ambiguous_mask")
+
+
+def test_isolated_edge_preserves_frame_without_thumbnail() -> None:
+    from productdna.domain.profiles import FrameExclusion
+    from productdna.infrastructure.vision import segment_evidence
+
+    image = _object()
+    ImageDraw.Draw(image).rectangle((0, 35, 60, 100), fill="black")
+    assert segment_evidence("p", _encode(image)) == (
+        FrameExclusion("p", "edge_contact", 200, 150),
+        b"",
+        [],
+    )
