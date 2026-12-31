@@ -41,3 +41,16 @@ Correlacionar por audit_id y request_id. Medir espera, duración por etapa, byte
 | Regresión de nota | Volver a la versión previa del método. No mezclar informes entre versiones. |
 
 Conservar identificador de imagen de contenedor y build web anteriores. Ante regresión detener admisiones, finalizar o cancelar trabajos, comprobar compatibilidad de esquema y restaurar el par previo. Repetir prueba de humo. No restaurar informes borrados ni tokens caducados.
+
+## Ejecución verificada localmente
+
+Desde la raíz se puede construir y arrancar la API con un volumen dedicado.
+
+```bash
+docker build -t productdna-api:local backend
+docker run --rm --name productdna -p 127.0.0.1:8000:8000 -v productdna-data:/data productdna-api:local
+```
+
+El contenedor ejecuta un consumidor, UID 10001, con directorio privado en /data. En desarrollo sin Docker se usa backend/.productdna. Las listas de hosts se indican separadas por comas, sin esquema, puerto ni rutas. La aplicación no tiene dominios preautorizados. Mantener el acceso local hasta aprobar los controles de salida y revisar el registro del proxy. El origen web debe ser exacto cuando la web y API se sirven por separado.
+
+El cliente consulta el estado cada cinco segundos y la API ofrece además SSE. El grafo local programa las mediciones en tandas de 20 y hasta 10 adicionales. Una solicitud assisted vuelve al modo básico con el aviso basic_fallback. No hay proveedor de inferencia externo conectado. El límite de 180 segundos se comprueba entre operaciones. Una operación en curso puede tardar hasta su propio límite en devolver el control.

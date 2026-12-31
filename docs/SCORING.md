@@ -54,3 +54,9 @@ Exigir al menos ocho válidas y cobertura de al menos 50 %. En otro caso `score 
 ## 6. Calibración pendiente
 
 Recopilar muestras autorizadas por categoría. Dos profesionales etiquetan por separado comparabilidad y alertas. Resolver discrepancias y dividir por tienda para que calibración y prueba no compartan catálogo. Medir precisión, exhaustividad, cobertura y error de caja. Registrar tolerancias y fixtures por versión. Nunca ajustar umbrales para favorecer una tienda concreta.
+
+## Adaptador experimental de visual-v0.1
+
+La primera implementación estima la mediana periférica y toma como primer plano los píxeles a más de 22 ΔE76. Conserva la mayor componente 8-conexa y excluye la imagen si otra alcanza el 5 % del área principal. La dilatación para medir fondo usa un núcleo de 5 × 5. Se rechazan polígonos degenerados. Estos umbrales requieren calibración.
+
+En la [prueba de contraste](../backend/tests/test_vision.py), sobre blanco se conserva el asa de un objeto oscuro y se omite una sombra gris clara. Al cambiar el objeto a gris claro se descarta por contraste insuficiente. La clasificación semántica de personas, estilos y vistas sigue pendiente. Limitar los orígenes admitidos a colecciones comparables verificadas.

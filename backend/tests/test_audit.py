@@ -1,0 +1,82 @@
+from pathlib import Path
+
+import pytest
+
+from productdna.application.audit import Auditor, Result
+from productdna.application.catalog import Group, Product, Reader
+from productdna.domain.scoring import Measurement, Point
+from productdna.infrastructure.plan import run_plan
+from productdna.infrastructure.store import Store
+
+
+class Catalog:
+    def __init__(self) -> None:
+        self.reads = 0
+
+    def validate(self, url: str, *, image: bool = False) -> str:
+        return url
+
+    def fetch(self, url: str, *, image: bool = False) -> bytes:
+        self.reads += 1
+        # Dos fichas comparten exactamente la primera imagen.
+        return bytes([max(2, self.reads)])
+
+
+def discover(reader: Reader, url: str) -> tuple[Group, ...]:
+    products = tuple(
+        Product(f"p{i:02}", f"{url}products/{i}", f"{url}{i}.jpg") for i in range(12)
+    )
+    return (Group("g", "Prueba", "collection_html", products),)
+
+
+@pytest.mark.parametrize("scenario", ["cancel", "deadline", "assisted", "basic"])
+def test_processing(tmp_path: Path, scenario: str) -> None:
+    db = Store(tmp_path / "audit.db")
+    mode = "assisted" if scenario == "assisted" else "basic"
+    created = db.create("client", "key", "hash", "https://shop.example/", mode)
+    job, token = created["id"], created["token"]
+    reader = Catalog()
+    now = 0
+
+    def segment(pid: str, data: bytes) -> tuple[Result, bytes, list[Point]]:
+        nonlocal now
+        if scenario == "cancel":
+            db.cancel(job, token)
+        if scenario == "deadline" and reader.reads == 9:
+            now = 180
+        return (
+            Measurement(pid, 1000, 1500, (200, 150, 800, 1350), (100, 0, 0), 0),
+            b"jpeg",
+            [],
+        )
+
+    auditor = Auditor(db, lambda _: reader, discover, segment, run_plan, lambda: now)
+    try:
+        task = db.claim()
+        assert task
+        auditor.execute(task)
+        if scenario == "cancel":
+            assert db.current(job) == "cancelled"
+            assert reader.reads == 1
+            assert db.db.execute("SELECT COUNT(*) FROM assets").fetchone()[0] == 0
+            return
+        report = db.report(job, token)
+        assert report["score"] == 100 and report["mode"] == "basic"
+        assert report["warnings"] == (
+            ["basic_fallback"] if scenario == "assisted" else []
+        )
+        assert report["exclusions"][0] == {"product_id": "p01", "reason": "duplicate"}
+        assert report["counts"]["processed"] == 12
+        if scenario == "deadline":
+            assert reader.reads == 9
+            assert report["state"] == "partial"
+            assert report["excluded_by_reason"] == {
+                "duplicate": 1,
+                "budget_exhausted": 3,
+            }
+        else:
+            assert reader.reads == 12
+            assert report["state"] == "completed"
+            assert report["counts"]["valid"] == 11
+    finally:
+        db.db.close()

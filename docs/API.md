@@ -92,3 +92,11 @@ data: {"stage":"processing","processed":12,"selected":24,"valid":10,"excluded":2
 ```
 
 Tipos previstos · stage, selection_required, progress, warning, terminal. Reanudar desde el último ID confirmado. Si el cursor no está disponible, pedir estado completo. Latido cada 15 s, tres reconexiones con espera creciente y después consulta cada 5 s hasta estado terminal. Desconectar la interfaz no autoriza a repetir la creación.
+
+## Particularidades de la implementación local
+
+La petición de selección incluye `revision` y `group_id` del último estado. El estado de espera ofrece `options` con `group_id`, `title` y `count`, además de `selection_expires_at` en UTC. El SSE envía instantáneas de estado con secuencia creciente. La web actual usa consulta de estado.
+
+El informe incluye `measurements` con dimensiones orientadas, `box` normalizada, polígono exterior `contour`, `product_url` y `asset_id`. La imagen se solicita con el mismo token. En alineación y color, `observed`, `reference` y `delta` son vectores. La interfaz presenta el valor calculado por el backend.
+
+La API sólo ejecuta el modo básico. Si se solicita asistencia devuelve el aviso `basic_fallback`. Las listas vacías de orígenes producen 422 antes de la cola. Las respuestas de error actuales incluyen código y posibilidad de reintento. Los textos se resuelven en el cliente.

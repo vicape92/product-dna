@@ -1,6 +1,6 @@
 # Estrategia de pruebas y evaluación
 
-La suite de backend cubre la colección sintética, los contadores de T05, los vectores de T06 y los límites de T09. El resto del plan sigue pendiente. Cada incremento empieza por una prueba que reproduce la condición observable. Las pruebas ordinarias deben funcionar sin red, sin credenciales y con reloj y semillas controlados.
+El backend incluye pruebas de red simulada, descubrimiento, visión, puntuación, persistencia, autorización, eventos y planificación. La web incluye Vitest y Playwright en tres anchos. Quedan pendientes las pruebas de campo y validación humana. Cada incremento empieza por una prueba que reproduce la condición observable. Las pruebas ordinarias deben funcionar sin red, sin credenciales y con reloj y semillas controlados.
 
 ## Colección de referencia
 
@@ -39,4 +39,4 @@ Objetivos experimentales · ninguna cifra inventada, ninguna alerta sin evidenci
 
 ## Automatización prevista
 
-El backend usa pytest, Ruff y mypy. Al crear la web, incorporar comprobación TypeScript, Vitest y build en frontend, Playwright para E2E con servidor simulado. Separar pruebas externas optativas. Hasta entonces comprobar enlaces internos, JSON, consistencia numérica y estado documental sin simular una CI inexistente.
+El backend usa pytest, Ruff y mypy. La web usa TypeScript estricto, ESLint, Vitest, build y Playwright con servidor simulado. Separar pruebas externas optativas. Hasta entonces comprobar enlaces internos, JSON, consistencia numérica y estado documental sin simular una CI inexistente.

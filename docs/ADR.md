@@ -17,3 +17,11 @@ Fecha de referencia 2026-12-30. «Adoptada» fija una regla de diseño inicial. 
 ## Formato de una nueva entrada
 
 Identificador estable, fecha, estado, problema observado, alternativas consideradas, decisión, coste asumido, prueba que respalda el cambio y condición de revisión. Para cambios de contrato, enlazar la migración y el caso de regresión.
+
+## 010 · 2026-12-31 · Implementación local de la demo
+
+Se adoptan las propuestas 006 y 007 para el modo básico con los siguientes límites. Pillow gestiona orientación y perfiles. NumPy y OpenCV headless miden objetos contrastados en un subproceso Linux por imagen. Se evita distribuir pesos hasta evaluar la calibración. El arranque del intérprete consume parte del presupuesto. Revisar si aparecen descartes por tiempo bajo carga. Véanse [pruebas de visión](../backend/tests/test_vision.py).
+
+El adaptador síncrono usa sockets TLS de Python para fijar la IP y comprobar el destino efectivo. Se admite una descarga a la vez. Se rechazan respuestas comprimidas. El lector XML usa defusedxml sin DTD. Las [pruebas de red](../backend/tests/test_network.py) emplean dobles locales. Revisar antes de ampliar destinos o concurrencia.
+
+SQLite almacena el informe agregado, los eventos y los JPEG derivados en tablas transaccionales. Los originales sólo pasan por memoria. La espera de categoría mantiene el presupuesto y las opciones completas en el proceso. Al reiniciar sólo se recuperan trabajos en cola que aún no han usado la red. Una interrupción posterior produce un fallo explícito. Revisar antes de introducir réplicas o reanudación. Véanse [pruebas de persistencia](../backend/tests/test_store.py).
