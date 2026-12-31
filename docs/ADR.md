@@ -25,3 +25,7 @@ Se adoptan las propuestas 006 y 007 para el modo básico con los siguientes lím
 El adaptador síncrono usa sockets TLS de Python para fijar la IP y comprobar el destino efectivo. Se admite una descarga a la vez. Se rechazan respuestas comprimidas. El lector XML usa defusedxml sin DTD. Las [pruebas de red](../backend/tests/test_network.py) emplean dobles locales. Revisar antes de ampliar destinos o concurrencia.
 
 SQLite almacena el informe agregado, los eventos y los JPEG derivados en tablas transaccionales. Los originales sólo pasan por memoria. La espera de categoría mantiene el presupuesto y las opciones completas en el proceso. Al reiniciar sólo se recuperan trabajos en cola que aún no han usado la red. Una interrupción posterior produce un fallo explícito. Revisar antes de introducir réplicas o reanudación. Véanse [pruebas de persistencia](../backend/tests/test_store.py).
+
+## 011 · 2026-12-31 · Dimensiones de recursos de imagen
+
+La prueba de un listado estático devolvía cero fichas utilizables por emplear parámetros de dimensiones desconocidos. Se admiten `wid` y `hei` sólo en imágenes, con enteros decimales de 1 a 8192. Se conservan las listas cerradas de destinos y los límites de transferencia y píxeles decodificados. Revisar si otro CDN exige una sintaxis diferente. Véase la [regresión de parámetros de imagen](../backend/tests/test_network.py).

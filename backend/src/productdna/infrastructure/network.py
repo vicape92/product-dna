@@ -26,7 +26,13 @@ class NetworkError(ValueError):
     """El código no contiene direcciones, tokens ni fragmentos de la respuesta."""
 
 
-def _normalize(url: str) -> tuple[str, str]:
+def _allowed_param(key: str, value: str, image: bool) -> bool:
+    if image and key in {"wid", "hei"}:
+        return bool(re.fullmatch(r"[1-9][0-9]{0,4}", value)) and int(value) <= 8192
+    return bool(_PARAMS.fullmatch(key) and re.fullmatch(r"[\w.,+ -]{0,128}", value))
+
+
+def _normalize(url: str, *, image: bool = False) -> tuple[str, str]:
     if len(url) > 4096 or not url.isascii() or re.search(r"[\x00-\x20\x7f\\]", url):
         raise NetworkError("invalid_url")
     try:
@@ -46,10 +52,7 @@ def _normalize(url: str) -> tuple[str, str]:
         or re.search(r"%(?![a-fA-F0-9]{2})|%2[fF]|%25", url)
         or re.search(r"[\x00-\x1f\x7f\\]", unquote(url))
         or any(seg in {".", ".."} for seg in unquote(parts.path).split("/"))
-        or any(
-            not _PARAMS.fullmatch(k) or not re.fullmatch(r"[\w.,+ -]{0,128}", v)
-            for k, v in query
-        )
+        or any(not _allowed_param(k, v, image) for k, v in query)
     ):
         raise NetworkError("invalid_url")
     return host, urlunsplit(("https", host, parts.path or "/", parts.query, ""))
@@ -178,7 +181,7 @@ class Network:
         self._lock = Lock()
 
     def validate(self, url: str, *, image: bool = False) -> str:
-        host, canonical = _normalize(url)
+        host, canonical = _normalize(url, image=image)
         if host != self._origin and not (image and host in self._images):
             raise NetworkError("unsupported_store")
         return canonical

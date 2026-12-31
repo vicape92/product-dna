@@ -246,3 +246,13 @@ def test_slow_dns(client: Network, wire: Transport) -> None:
     with pytest.raises(NetworkError, match="resource_timeout"):
         client.fetch(SHOP)
     wire.socket.connect.assert_not_called()
+
+
+def test_image_dimensions_are_scoped_to_images(client: Network) -> None:
+    url = CDN + "/a?wid=2048&hei=2867&fit=crop"
+    assert client.validate(url, image=True) == url
+    with pytest.raises(NetworkError):
+        client.validate(SHOP + "/p?wid=2048")
+    for value in ("0", "99999999", "secret", "-5", "2.5"):
+        with pytest.raises(NetworkError):
+            client.validate(CDN + "/a?hei=" + value, image=True)

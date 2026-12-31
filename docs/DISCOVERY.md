@@ -27,3 +27,7 @@ Objetivo inicial · obtener una muestra defendible de una única categoría sin 
 ## Referencias de implementación
 
 [Mapa del sitio de Shopify](https://help.shopify.com/es/manual/promoting-marketing/seo/find-site-map) · [Product en Schema.org](https://schema.org/Product) · [Variantes de producto](https://developers.google.com/search/docs/appearance/structured-data/product-variants). Validar el comportamiento de cada adaptador con fixtures y pruebas autorizadas antes de declarar soporte.
+
+## Comprobación de compatibilidad de visual-v0.1
+
+En el listado español de bolsos de mujer de Mango, antes de admitir los parámetros de dimensiones del CDN se rechazaban todas las URLs de imagen. Después se identificaron ocho fichas con foto de tarjeta. La política de selección se mantiene. Se conserva la primera vista admitida por ficha, incluso si después se descarta al medir. No se han incorporado fotografías ni HTML de terceros a las pruebas.
