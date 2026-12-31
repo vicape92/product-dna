@@ -1,0 +1,21 @@
+{
+  "source": "Figuras sintéticas originales de ProductDNA generadas con generate.py",
+  "license": "CC0-1.0",
+  "seed": 20261230,
+  "orientation": 1,
+  "width_px": 1000,
+  "height_px": 1500,
+  "expected_box_px": [200, 150, 800, 1350],
+  "classification": "valid",
+  "reason": "Objeto aislado y completo sobre blanco uniforme con alto contraste.",
+  "products": [
+    {"filename": "p1.png", "shape": "rectangle"},
+    {"filename": "p2.png", "shape": "rectangle"},
+    {"filename": "p3.png", "shape": "rectangle"},
+    {"filename": "p4.png", "shape": "rectangle"},
+    {"filename": "p5.png", "shape": "bottle"},
+    {"filename": "p6.png", "shape": "bottle"},
+    {"filename": "p7.png", "shape": "bottle"},
+    {"filename": "p8.png", "shape": "bottle"}
+  ]
+}
