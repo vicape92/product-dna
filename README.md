@@ -2,7 +2,29 @@
 
 Auditoría de coherencia visual para tiendas online. A partir de una URL pública, ProductDNA busca fotografías comparables, mide sus diferencias y muestra qué fichas conviene revisar y por qué.
 
-**Estado · pasos 1 y 2 del plan.** El paquete Python calcula la coherencia visual de una muestra ya medida. Incluye un informe de dominio y ocho imágenes sintéticas reproducibles. Todavía no hay extracción de tiendas, segmentación, API, interfaz ni despliegue.
+**MVP local en modo básico.** La web incluye un ejemplo sintético sin conexión. El backend procesa listados estáticos de orígenes permitidos, segmenta objetos aislados y guarda informes privados. La verificación usa catálogos simulados. Falta validar una colección real autorizada y el despliegue.
+
+## Probar la aplicación
+
+Con Node 24, desde la raíz, ejecuta en una terminal
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Abre la dirección de Vite y elige «Explorar informe de ejemplo». La colección de bolsos permite comparar contornos, ocupación y encuadre. La nota de 93 sobre 100 procede del dominio Python con 18 mediciones de 24 referencias sintéticas. [Instrucciones y pruebas de la web](frontend/README.md).
+
+Para activar la API en otra terminal, usa Linux, Python 3.12 y uv 0.13.
+
+```bash
+cd backend
+uv sync --locked
+uv run uvicorn productdna.bootstrap:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
+```
+
+Vite reenvía las peticiones de la API. Las listas de tiendas y CDN están vacías inicialmente. Antes de configurar `STORE_HOSTS` e `IMAGE_HOSTS`, verifica permisos, controles de egreso y que las fotos sean de una sola vista de objetos aislados. Consulta [operaciones](docs/OPERATIONS.md) y [seguridad](docs/SECURITY.md). La prueba `tests/test_api.py::test_audit` recorre todas las etapas con una tienda simulada y ocho PNG locales.
 
 ## Por dónde empezar
 

@@ -1,0 +1,338 @@
+{
+  "state": "completed",
+  "selected": 24,
+  "valid": 18,
+  "coverage": 0.75,
+  "exclusions": [
+    {
+      "product_id": "p19",
+      "reason": "unavailable"
+    },
+    {
+      "product_id": "p20",
+      "reason": "unavailable"
+    },
+    {
+      "product_id": "p21",
+      "reason": "person"
+    },
+    {
+      "product_id": "p22",
+      "reason": "person"
+    },
+    {
+      "product_id": "p23",
+      "reason": "person"
+    },
+    {
+      "product_id": "p24",
+      "reason": "duplicate"
+    }
+  ],
+  "limitations": [],
+  "score": 92.71064814814814,
+  "dimensions": {
+    "scale": 87.03703703703702,
+    "alignment": 92.77777777777777,
+    "uniformity": 100.0,
+    "margin": 82.63888888888889,
+    "color": 100.0,
+    "ratio": 100.0,
+    "resolution": 100.0
+  },
+  "scale_mad": 0.010000000000000009,
+  "findings": [
+    {
+      "id": "p7:scale",
+      "product_id": "p7",
+      "metric": "scale",
+      "observed": 0.48,
+      "reference": 0.78,
+      "delta": -0.30000000000000004,
+      "severity": "high",
+      "weighted_loss": 25.0
+    },
+    {
+      "id": "p7:margin",
+      "product_id": "p7",
+      "metric": "margin",
+      "observed": 0.26,
+      "reference": 0.11,
+      "delta": 0.15000000000000002,
+      "severity": "high",
+      "weighted_loss": 15.0
+    },
+    {
+      "id": "p5:alignment",
+      "product_id": "p5",
+      "metric": "alignment",
+      "observed": [
+        0.43,
+        0.5
+      ],
+      "reference": [
+        0.5,
+        0.5
+      ],
+      "delta": [
+        -0.07,
+        0.0
+      ],
+      "severity": "warning",
+      "weighted_loss": 14.000000000000002
+    },
+    {
+      "id": "p11:alignment",
+      "product_id": "p11",
+      "metric": "alignment",
+      "observed": [
+        0.56,
+        0.5
+      ],
+      "reference": [
+        0.5,
+        0.5
+      ],
+      "delta": [
+        0.06000000000000005,
+        0.0
+      ],
+      "severity": "warning",
+      "weighted_loss": 12.00000000000001
+    },
+    {
+      "id": "p11:margin",
+      "product_id": "p11",
+      "metric": "margin",
+      "observed": 0.06,
+      "reference": 0.11,
+      "delta": -0.05,
+      "severity": "warning",
+      "weighted_loss": 9.375
+    },
+    {
+      "id": "p5:margin",
+      "product_id": "p5",
+      "metric": "margin",
+      "observed": 0.06,
+      "reference": 0.11,
+      "delta": -0.05,
+      "severity": "warning",
+      "weighted_loss": 9.375
+    }
+  ],
+  "method_version": "visual-v0.1",
+  "excluded_by_reason": {
+    "unavailable": 2,
+    "person": 3,
+    "duplicate": 1
+  },
+  "counts": {
+    "discovered": 24,
+    "selected": 24,
+    "valid": 18,
+    "excluded": 6
+  },
+  "category": "Bolsos",
+  "source": "Ilustraciones sint\u00e9ticas",
+  "measurements": [
+    {
+      "product_id": "p1",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.11,
+        0.11,
+        0.89,
+        0.89
+      ]
+    },
+    {
+      "product_id": "p2",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.12,
+        0.12,
+        0.88,
+        0.88
+      ]
+    },
+    {
+      "product_id": "p3",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.1,
+        0.1,
+        0.9,
+        0.9
+      ]
+    },
+    {
+      "product_id": "p4",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.11,
+        0.11,
+        0.89,
+        0.89
+      ]
+    },
+    {
+      "product_id": "p5",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.06,
+        0.13,
+        0.8,
+        0.87
+      ]
+    },
+    {
+      "product_id": "p6",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.09,
+        0.09,
+        0.91,
+        0.91
+      ]
+    },
+    {
+      "product_id": "p7",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.26,
+        0.26,
+        0.74,
+        0.74
+      ]
+    },
+    {
+      "product_id": "p8",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.11,
+        0.11,
+        0.89,
+        0.89
+      ]
+    },
+    {
+      "product_id": "p9",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.1,
+        0.1,
+        0.9,
+        0.9
+      ]
+    },
+    {
+      "product_id": "p10",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.11,
+        0.11,
+        0.89,
+        0.89
+      ]
+    },
+    {
+      "product_id": "p11",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.18,
+        0.12,
+        0.94,
+        0.88
+      ]
+    },
+    {
+      "product_id": "p12",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.11,
+        0.11,
+        0.89,
+        0.89
+      ]
+    },
+    {
+      "product_id": "p13",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.12,
+        0.12,
+        0.88,
+        0.88
+      ]
+    },
+    {
+      "product_id": "p14",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.1,
+        0.1,
+        0.9,
+        0.9
+      ]
+    },
+    {
+      "product_id": "p15",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.11,
+        0.11,
+        0.89,
+        0.89
+      ]
+    },
+    {
+      "product_id": "p16",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.11,
+        0.11,
+        0.89,
+        0.89
+      ]
+    },
+    {
+      "product_id": "p17",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.11,
+        0.11,
+        0.89,
+        0.89
+      ]
+    },
+    {
+      "product_id": "p18",
+      "width_px": 1500,
+      "height_px": 1500,
+      "box": [
+        0.11,
+        0.11,
+        0.89,
+        0.89
+      ]
+    }
+  ]
+}

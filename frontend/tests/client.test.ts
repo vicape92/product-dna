@@ -1,0 +1,59 @@
+import { expect, it, vi, afterEach } from "vitest";
+import { createAudit, getAudit, safeLink } from "../src/api";
+import { medianBox, formatValue } from "../src/features/evidence";
+import { example } from "../src/features/example";
+
+afterEach(() => vi.unstubAllGlobals());
+
+it("impide abrir fichas ajenas al dominio autorizado o con credenciales", () => {
+  expect(safeLink("https://shop.example/p/1", "shop.example")).toBe(
+    "https://shop.example/p/1",
+  );
+  for (const url of [
+    "https://shop.example.fake/",
+    "javascript:alert(1)",
+    "http://shop.example/",
+    "https://pass@shop.example/",
+  ]) {
+    expect(safeLink(url, "shop.example")).toBeUndefined();
+  }
+});
+
+it("crea una sesión básica privada sin reenviar el token en la URL", async () => {
+  const request = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json({ id: "job", token: "example" }))
+    .mockResolvedValueOnce(Response.json({ state: "queued" }));
+  vi.stubGlobal("fetch", request);
+  const session = await createAudit("https://tienda.example/");
+  await getAudit(session);
+  const [, options] = request.mock.calls[0];
+  expect(JSON.parse(options.body)).toEqual({
+    url: "https://tienda.example/",
+    mode: "basic",
+    allow_external_images: false,
+  });
+  expect(new Headers(options.headers).get("Idempotency-Key")).toBeTruthy();
+  const [url, status] = request.mock.calls[1];
+  expect(url).toBe("/api/v1/audits/job");
+  expect(new Headers(status.headers).get("Authorization")).toBe(
+    "Bearer example",
+  );
+});
+
+it("conserva la escala de la muestra sintética y expresa el cambio en puntos", () => {
+  expect(example.counts).toMatchObject({
+    selected: 24,
+    valid: 18,
+    excluded: 6,
+  });
+  expect(example.coverage).toBe(0.75);
+  const box = medianBox(example.measurements!);
+  expect(box[3] - box[1]).toBeCloseTo(0.78);
+  expect(example.findings[0]).toMatchObject({
+    product_id: "p7",
+    metric: "scale",
+    severity: "high",
+  });
+  expect(formatValue("scale", example.findings[0].delta, true)).toBe("−30 pp");
+});
