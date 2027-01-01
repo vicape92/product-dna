@@ -380,15 +380,12 @@ function App() {
     <>
       <header>
         <div className="logo">
-          <svg
-            width="32"
-            height="32"
-            viewBox="0 0 32 32"
-            fill="#2449c9"
-            aria-hidden="true"
-          >
-            <path d="M1 7 15 1 29 7 15 13zM1 11 15 17 29 11V17L15 23 1 17ZM1 21 15 27 29 21V26L15 32 1 26Z" />
-          </svg>
+          <img
+            src="/productdna.svg"
+            alt="Doble hélice PRDCT"
+            width="112"
+            height="49"
+          />
           ProductDNA
         </div>
         <button onClick={() => help.current?.showModal()}>

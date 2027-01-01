@@ -375,7 +375,8 @@ progress {
   place-items: center;
 }
 canvas,
-img {
+.viewer img,
+.thumb img {
   display: block;
   width: 100%;
   height: 100%;
@@ -501,8 +502,9 @@ dialog .comparison {
     font-size: 18px;
     gap: 5px;
   }
-  .logo svg {
-    width: 24px;
+  .logo img {
+    width: 86px;
+    height: auto;
   }
   header button {
     font-size: 13px;
@@ -604,4 +606,15 @@ dialog .comparison {
 }
 .compliance h3 {
   margin-top: 0;
+}
+
+@media (max-width: 395px) {
+  header button svg {
+    display: none;
+  }
+}
+@media (max-width: 350px) {
+  header button {
+    max-width: 86px;
+  }
 }

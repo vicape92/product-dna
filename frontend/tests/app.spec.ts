@@ -8,6 +8,10 @@ for (const width of [360, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
+    const helix = page.getByRole("img", { name: "Doble hélice PRDCT" });
+    await expect(helix).toBeVisible({ timeout: 1500 });
+    await expect(helix).toHaveCSS("position", "static");
+    expect(await helix.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await context.setOffline(true);
     const requests: string[] = [];
     page.on("request", (req) => requests.push(req.url()));

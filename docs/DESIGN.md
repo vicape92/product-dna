@@ -17,6 +17,10 @@ Una mesa de revisión fotográfica. La imagen ocupa el espacio principal y los c
 
 Tipografía de sistema sans serif, cifras tabulares y monoespaciada para IDs. Título de portada entre 36 y 64 px, cuerpo 16 px y etiquetas 14 px. Máximo de 1 280 px, doce columnas en escritorio y cuatro en móvil. Comprobar contraste real con el fondo de cada componente.
 
+### Identidad visual
+
+El [símbolo de ProductDNA](../frontend/public/productdna.svg) es una doble hélice. Cada letra de PRDCT representa un nucleótido individual con su propio círculo y enlace. La secuencia se lee de izquierda a derecha siguiendo la hebra azul oscuro. Los puntos claros representan los nucleótidos de la hebra complementaria.
+
 ## Pantalla 1 · Entrada
 
 Cabecera con nombre y enlace «Cómo se calcula». Titular «¿Qué fotos se salen del patrón de tu tienda?». Campo con etiqueta visible «URL de tienda o categoría», ejemplo `https://tienda.example/bolsos` y acción «Analizar tienda». En móvil, botón debajo a todo el ancho. Texto auxiliar «Hasta 30 productos de una categoría pública». Enlace secundario «Explorar informe de ejemplo».
