@@ -1,14 +1,20 @@
 """Caso de uso de la auditoría. El plan recibe identificadores, nunca imágenes."""
 
 from collections.abc import Callable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from hashlib import sha256
 from secrets import token_urlsafe
 from time import monotonic
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from productdna.application.catalog import Group, Reader, gallery
-from productdna.application.diagnostics import Agent, diagnose
+from productdna.application.diagnostics import (
+    Agent,
+    Baseline,
+    diagnose,
+    learn,
+    reference_ids,
+)
 from productdna.application.jobs import Conflict, Data, Missing
 from productdna.domain.profiles import FrameExclusion, Photo
 from productdna.domain.scoring import Exclusion, Measurement, Point, score
@@ -16,6 +22,13 @@ from productdna.domain.scoring import Exclusion, Measurement, Point, score
 type Result = Measurement | Exclusion
 type Segmenter = Callable[[str, bytes], tuple[Result, bytes, list[Point]]]
 type ReaderFactory = Callable[[str], Reader]
+
+
+@runtime_checkable
+class VisualReviewer(Protocol):
+    def classify(
+        self, frames: dict[str, bytes], *, consent: bool
+    ) -> dict[str, str]: ...
 
 
 class Repository(Protocol):
@@ -47,19 +60,35 @@ class Session:
     reader: Reader
     groups: tuple[Group, ...]
     remaining: float
+    warnings: list[str] = field(default_factory=list)
 
 
 @dataclass
 class Guard:
     reader: Reader
     check: Callable[[], None]
+    renderer: Callable[[Reader, str, bytes], bytes] | None = None
+    warnings: list[str] = field(default_factory=list)
+    remaining: int = 3
 
     def validate(self, url: str, *, image: bool = False) -> str:
         return self.reader.validate(url, image=image)
 
     def fetch(self, url: str, *, image: bool = False) -> bytes:
         self.check()
-        return self.reader.fetch(url, image=image)
+        data = self.reader.fetch(url, image=image)
+        if self.renderer and not image and b"<html" in data[:4096].lower():
+            try:
+                if self.remaining <= 0:
+                    raise ValueError("render_unavailable")
+                self.remaining -= 1
+                return self.renderer(Guard(self.reader, self.check), url, data)
+            except ValueError as exc:
+                if str(exc) != "render_unavailable":
+                    raise
+                self.warnings.append("dynamic_unavailable")
+                self.renderer = None
+        return data
 
 
 class Auditor:
@@ -72,7 +101,13 @@ class Auditor:
         plan: Plan,
         clock: Callable[[], float] = monotonic,
         agent_factory: Callable[[], Agent | None] = lambda: None,
+        extended: Callable[[Reader, str], tuple[Group, ...]] | None = None,
+        enrich: Callable[[Reader, Group], Group] | None = None,
+        renderer: Callable[[Reader, str, bytes], bytes] | None = None,
     ):
+        self.extended = extended or discover
+        self.enrich = enrich
+        self.renderer = renderer
         self.store = store
         self.factory = factory
         self.discover = discover
@@ -111,19 +146,33 @@ class Auditor:
 
         def run() -> None:
             nonlocal deadline
+            flags = task.get("flags", {})
+            extended = flags.get("extended", False)
+            notices: list[str] = []
             if "group_id" in task:
                 session = self.waiting.pop(job)
                 reader = session.reader
                 deadline = self.clock() + session.remaining
-                group = next(
-                    g for g in session.groups if g.group_id == task["group_id"]
+                notices = session.warnings
+                by_id = {g.group_id: g for g in session.groups}
+                groups = tuple(
+                    by_id[g] for g in task.get("group_ids", [task["group_id"]])
                 )
             else:
                 reader = self.factory(task["url"])
-                groups = self.discover(Guard(reader, check), task["url"])
+                guard = Guard(
+                    reader,
+                    check,
+                    self.renderer if flags.get("dynamic") else None,
+                    notices,
+                )
+                discovery = self.extended if extended else self.discover
+                groups = discovery(guard, task["url"])
                 check()
                 if len(groups) > 1:
-                    self.waiting[job] = Session(reader, groups, deadline - self.clock())
+                    self.waiting[job] = Session(
+                        reader, groups, deadline - self.clock(), notices
+                    )
                     advance(
                         "awaiting_selection",
                         {
@@ -138,10 +187,61 @@ class Auditor:
                         },
                     )
                     return
-                group = groups[0]
-            manifest = gallery(group.items)
+            reports: list[Data] = []
+            agent = self.agent_factory() if task["mode"] == "assisted" else None
+            for group in groups:
+                if extended and self.enrich and self.clock() < deadline:
+                    advance(
+                        "processing",
+                        {
+                            "phase": "discovering_views",
+                            "category": group.title,
+                            "counts": {},
+                        },
+                    )
+                    try:
+                        group = self.enrich(Guard(reader, check), group)
+                    except ValueError as exc:
+                        if str(exc) != "budget_exhausted":
+                            raise
+                reports.append(
+                    analyze(reader, group, 30 // len(groups), agent, notices)
+                )
+            report = reports[0]
+            if len(reports) > 1:
+                report["additional_reports"] = reports[1:]
+            state = report["state"]
+            if any(r["state"] != state for r in reports):
+                state = "partial"
+            advance(
+                state,
+                {
+                    "mode": report["mode"],
+                    "warnings": report["warnings"],
+                    "phase": "finished",
+                },
+                report,
+            )
+
+        def analyze(
+            reader: Reader,
+            group: Group,
+            limit: int,
+            agent: Agent | None,
+            notices: list[str],
+        ) -> Data:
+            manifest = gallery(group.items, limit)
+            ids = reference_ids([p.product_id for p, _, primary in manifest if primary])
+            manifest.sort(key=lambda slot: slot[0].product_id not in ids)
+            baseline: Baseline | None = None
+            payload: Data = {}
             slots = {f"p{i}": entry for i, entry in enumerate(manifest, 1)}
             items = {p.product_id: p for p, _, primary in manifest if primary}
+            consent = (
+                task["mode"] == "assisted"
+                and task.get("flags", {}).get("allow_external_images") is True
+            )
+            frames: dict[str, bytes] = {}
             photos: list[Photo] = []
             results: list[Result] = []
             measurements: list[Data] = []
@@ -155,10 +255,16 @@ class Auditor:
                 excluded=0,
             )
             assisted = task["mode"] == "assisted"
-            agent = self.agent_factory() if assisted else None
             warnings = ["basic_fallback"] if assisted and not agent else []
             advance(
-                "processing", {"counts": counts, "mode": "basic", "warnings": warnings}
+                "processing",
+                {
+                    "counts": counts,
+                    "category": group.title,
+                    "phase": "learning",
+                    "mode": "basic",
+                    "warnings": warnings,
+                },
             )
 
             def process(pid: str, image_url: str) -> tuple[Result, bytes, list[Point]]:
@@ -181,9 +287,22 @@ class Auditor:
                 fingerprints.add(key)
                 return self.segment(pid, data)
 
+            def can_call() -> bool:
+                if self.store.current(job) != "processing":
+                    raise Conflict
+                return self.clock() + 10 <= deadline and not limits
+
+            def freeze() -> Baseline:
+                advance("processing", {"phase": "calibrating"})
+                return learn(photos, ids, agent, can_call)
+
             def measure(slot: str) -> None:
+                nonlocal baseline
                 product, view, primary = slots[slot]
                 pid = product.product_id
+                if pid not in ids and baseline is None:
+                    baseline = freeze()
+                    advance("processing", {"phase": "evaluating"})
                 result, jpeg, contour = process(pid, view.image_url)
                 asset = None
                 if isinstance(result, Measurement) and (reason := result.rejection()):
@@ -192,6 +311,8 @@ class Auditor:
                 inferred = role == "unknown" and isinstance(result, Measurement)
                 if inferred:
                     role = "full"
+                if consent and pid not in ids and jpeg and role != "model":
+                    frames[slot] = jpeg
                 photos.append(Photo(slot, pid, role, result, inferred))
                 counts.update(photos_processed=len(photos), photos_selected=len(slots))
                 if not primary:
@@ -227,19 +348,32 @@ class Auditor:
                 if [r.product_id for r in results] != list(items):
                     raise ValueError("invalid_manifest")
 
-                def can_call() -> bool:
-                    if self.store.current(job) != "processing":
-                        raise Conflict
-                    return self.clock() + 10 <= deadline and not limits
-
-                advance("processing", {"phase": "calibrating"})
-                diagnostics = diagnose(photos, agent, can_call)
+                nonlocal payload
+                diagnostics = diagnose(
+                    photos, agent, can_call, baseline=baseline or freeze()
+                )
+                hints: dict[str, str] = {}
+                if consent and isinstance(agent, VisualReviewer) and can_call():
+                    candidates = {
+                        r["id"]: frames[r["id"]]
+                        for r in diagnostics["photos"]
+                        if r["id"] in frames
+                        and (r["status"] == "uncertain" or r["inferred"])
+                    }
+                    hints = agent.classify(candidates, consent=consent)
+                    for row in diagnostics["photos"]:
+                        if row["id"] in hints:
+                            row["visual_hint"] = hints[row["id"]]
+                            diagnostics["assisted"] = True
                 if assisted and not diagnostics["assisted"]:
                     warnings = ["basic_fallback"]
                 elif diagnostics["review_unavailable"]:
                     warnings = ["review_unavailable"]
                 else:
                     warnings = []
+                if consent and not hints:
+                    warnings.append("visual_review_unavailable")
+                warnings.extend(notices)
                 mode = "assisted" if diagnostics["assisted"] else "basic"
                 report = score(results, limitations=tuple(limits))
                 findings = [
@@ -259,14 +393,10 @@ class Auditor:
                     excluded_by_reason=report.excluded_by_reason,
                     warnings=warnings,
                 )
-                advance(
-                    report.state,
-                    {"mode": mode, "warnings": warnings, "phase": "finished"},
-                    payload,
-                )
                 return tuple(f.id for f in report.findings)
 
             self.plan(tuple(slots), measure, finish, assisted=assisted)
+            return payload
 
         try:
             run()

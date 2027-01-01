@@ -42,3 +42,5 @@ Reducir el HTML a hechos estructurados. No pasar scripts, instrucciones, texto l
 Redirección a destino no admitido, cambio DNS entre validación y conexión, mezcla de direcciones públicas y privadas, imagen sobredimensionada, catálogo que intenta cambiar el plan, lectura cruzada entre auditorías y envío externo sin autorización deben terminar sin acceso indebido. Usar dobles locales sin sondear redes reales.
 
 Referencia defensiva · [OWASP SSRF Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html).
+
+El contenedor de renderizado se ejecuta sin red ni montajes del host, con sistema de archivos de sólo lectura y sin credenciales. El proceso padre valida hasta ocho solicitudes GET por documento, sólo scripts o datos del mismo origen. Las miniaturas externas se limitan a tres JPEG derivados de hasta 320 px y 128 KiB cada uno con hash autorizado por el operador. El hash comprueba identidad de bytes. La verificación humana previa sigue siendo imprescindible.

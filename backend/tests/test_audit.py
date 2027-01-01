@@ -125,9 +125,97 @@ def test_gallery_keeps_primary_and_diagnoses_details(tmp_path: Path) -> None:
         auditor.execute(task)
         result = db.report(created["id"], created["token"])
         assert result["score"] == 100
-        assert reader.reads == 30 and result["counts"]["valid"] == 15
+        assert reader.reads == 30 and result["counts"]["valid"] == 16
         photos = result["diagnostics"]["photos"]
-        assert sum(p["reason"] == "expected_detail_crop" for p in photos) == 15
+        assert sum(p["reason"] == "expected_detail_crop" for p in photos) == 6
         assert {p["product_id"] for p in photos} >= {"p00", "p59"}
+    finally:
+        db.db.close()
+
+
+def test_multi_category_keeps_references_private(tmp_path: Path) -> None:
+    from dataclasses import replace
+
+    db = Store(tmp_path / "multi.db")
+    job = db.create(
+        "client", "key", "hash", "https://shop.example/", "basic", {"extended": True}
+    )
+    reader = Catalog()
+
+    def listing(reader: Reader, url: str) -> tuple[Group, ...]:
+        base = discover(reader, url)[0]
+        return tuple(replace(base, group_id=g, title=g) for g in ("a", "b", "c"))
+
+    def segment(pid: str, data: bytes) -> tuple[Result, bytes, list[Point]]:
+        return (
+            Measurement(pid, 1000, 1500, (200, 150, 800, 1350), (100, 0, 0), 0),
+            b"jpeg",
+            [],
+        )
+
+    try:
+        auditor = Auditor(db, lambda _: reader, listing, segment, run_plan)
+        task = db.claim()
+        assert task
+        auditor.execute(task)
+        status = db.status(job["id"], job["token"])
+        db.select(job["id"], job["token"], ["b", "a", "c"], status["revision"])
+        task = db.claim()
+        assert task
+        auditor.execute(task)
+        report = db.report(job["id"], job["token"])
+        reports = [report, *report["additional_reports"]]
+        assert [r["category"] for r in reports] == ["b", "a", "c"]
+        assert reader.reads == 30
+        assert all(r["diagnostics"]["compliance"]["selected"] == 2 for r in reports)
+    finally:
+        db.db.close()
+
+
+def test_dynamic_unavailable_keeps_static_catalog(tmp_path: Path) -> None:
+    db = Store(tmp_path / "fallback.db")
+    job = db.create(
+        "client",
+        "key",
+        "hash",
+        "https://shop.example/",
+        "basic",
+        {"extended": True, "dynamic": True},
+    )
+
+    class Static(Catalog):
+        def fetch(self, url: str, *, image: bool = False) -> bytes:
+            return url.encode() if image else b"<html>static</html>"
+
+    def render(reader: Reader, url: str, html: bytes) -> bytes:
+        raise ValueError("render_unavailable")
+
+    def listing(reader: Reader, url: str) -> tuple[Group, ...]:
+        assert reader.fetch(url) == b"<html>static</html>"
+        return discover(reader, url)
+
+    def segment(pid: str, data: bytes) -> tuple[Result, bytes, list[Point]]:
+        return (
+            Measurement(pid, 1000, 1500, (200, 150, 800, 1350), (100, 0, 0), 0),
+            b"jpeg",
+            [],
+        )
+
+    try:
+        auditor = Auditor(
+            db,
+            lambda _: Static(),
+            discover,
+            segment,
+            run_plan,
+            extended=listing,
+            renderer=render,
+        )
+        task = db.claim()
+        assert task
+        auditor.execute(task)
+        report = db.report(job["id"], job["token"])
+        assert report["warnings"] == ["dynamic_unavailable"]
+        assert report["counts"]["valid"] == 12
     finally:
         db.db.close()

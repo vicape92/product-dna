@@ -33,3 +33,7 @@ La prueba de un listado estático devolvía cero fichas utilizables por emplear 
 ## 012 · 2026-12-31 · Diagnóstico por vistas y agente acotado
 
 Una misma señal de borde admite interpretaciones distintas según la toma. Se añade views-v0.2 con perfiles por categoría, reglas reproducibles y revisión opcional de OpenRouter. Se prefiere un vocabulario de comprobaciones validado a ejecutar reglas arbitrarias generadas por el modelo. El coste es reducir el número de fichas cuando se reservan fotos secundarias y dejar casos sin clasificar si faltan etiquetas. Revisar con categorías etiquetadas por profesionales. Véanse [muestreo](DISCOVERY.md), [puntuación](SCORING.md) y [pruebas del proveedor](../backend/tests/test_openrouter.py).
+
+## 013 · 2027-01-01 · Evaluación independiente y descubrimiento ampliado
+
+Se separan aprendizaje y evaluación por ficha para evitar que las desviaciones modifiquen su referencia. Se conserva el máximo de 30 fotos por trabajo. Elegir varias categorías permite comparar perfiles pero deja menos de 16 fichas por categoría y por tanto impide puntuar cumplimiento independiente. El renderizado opcional añade Docker y Playwright en un contenedor sin red. La clasificación visual de OpenRouter exige consentimiento y verificación previa. Véanse [operaciones](OPERATIONS.md) y [puntuación](SCORING.md).

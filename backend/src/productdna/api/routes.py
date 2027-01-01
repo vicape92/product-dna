@@ -28,11 +28,16 @@ class Create(BaseModel):
     url: str = Field(min_length=1, max_length=4096)
     mode: Literal["basic", "assisted"] = "basic"
     allow_external_images: bool = False
+    extended: bool = False
+    dynamic: bool = False
 
 
 class Choice(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
-    group_id: str = Field(max_length=100)
+    group_id: str | None = Field(default=None, max_length=100)
+    group_ids: list[Annotated[str, Field(min_length=1, max_length=100)]] | None = Field(
+        default=None, min_length=1, max_length=3
+    )
     revision: int = Field(ge=1)
 
 
@@ -76,6 +81,10 @@ def install(app: FastAPI, store: JobAccess, factory: ReaderFactory) -> None:
         request: Request,
         idempotency_key: Annotated[str, Header(min_length=8, max_length=128)],
     ) -> Data | Response:
+        if (body.dynamic and not body.extended) or (
+            body.allow_external_images and body.mode != "assisted"
+        ):
+            return error("invalid_request", 422)
         try:
             url = factory(body.url).validate(body.url)
         except ValueError:
@@ -87,6 +96,11 @@ def install(app: FastAPI, store: JobAccess, factory: ReaderFactory) -> None:
             digest(body.model_dump_json()),
             url,
             body.mode,
+            dict(
+                extended=body.extended,
+                dynamic=body.dynamic,
+                allow_external_images=body.allow_external_images,
+            ),
         )
 
     @router.get("/{job}")
@@ -95,7 +109,14 @@ def install(app: FastAPI, store: JobAccess, factory: ReaderFactory) -> None:
 
     @router.post("/{job}/selection", status_code=202)
     def select(job: str, token: Token, body: Choice) -> Data:
-        return store.select(job, token, body.group_id, body.revision)
+        if (body.group_id is None) == (body.group_ids is None):
+            raise RequestValidationError([])
+        return store.select(
+            job,
+            token,
+            body.group_id if body.group_id is not None else body.group_ids or [],
+            body.revision,
+        )
 
     @router.post("/{job}/cancel")
     def cancel(job: str, token: Token) -> Data:

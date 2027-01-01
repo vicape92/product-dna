@@ -143,3 +143,43 @@ def test_case_limit(router: OpenRouter, post: Mock) -> None:
     with pytest.raises(ValueError):
         router.ask("review", {"cases": [CASE] * 4})
     post.assert_not_called()
+
+
+def test_visual_only_explicit_verified_thumbnails(
+    router: OpenRouter, post: Mock, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from hashlib import sha256
+    from io import BytesIO
+
+    from PIL import Image
+
+    out = BytesIO()
+    Image.new("RGB", (64, 64), "white").save(out, "JPEG")
+    jpeg = out.getvalue()
+    frames = {"p1": jpeg, "p2": b"untrusted"}
+    assert router.classify(frames, consent=True) == {}
+    monkeypatch.setenv("ENABLE_EXTERNAL_IMAGES", "true")
+    assert router.classify(frames, consent=True) == {}
+    monkeypatch.setenv("VERIFIED_THUMBNAIL_SHA256", sha256(jpeg).hexdigest())
+    assert router.classify(frames, consent=False) == {}
+    post.assert_not_called()
+    post.return_value = json.dumps(
+        {
+            "choices": [
+                {
+                    "finish_reason": "stop",
+                    "message": {
+                        "content": json.dumps(
+                            {"views": [{"id": "p1", "role": "detail"}]}
+                        )
+                    },
+                }
+            ]
+        }
+    ).encode()
+    assert router.classify(frames, consent=True) == {"p1": "detail"}
+    body = json.loads(post.call_args.args[1])
+    assert len(body["messages"][1]["content"]) == 2
+    assert "p2" not in str(body["messages"])
+    assert router.classify(frames, consent=True) == {}
+    post.assert_called_once()

@@ -1,5 +1,5 @@
 import { expect, it, vi, afterEach } from "vitest";
-import { createAudit, getAudit, safeLink } from "../src/api";
+import { createAudit, getAudit, safeLink, selectGroup } from "../src/api";
 import { medianBox, formatValue } from "../src/features/evidence";
 import { example } from "../src/features/example";
 
@@ -65,4 +65,21 @@ it("habilita las sugerencias sin autorizar imágenes", async () => {
   expect(JSON.parse(request.mock.calls[0][1].body)).toEqual({
     url:"https://tienda.example/", mode:"assisted", allow_external_images:false
   });
+});
+
+it("condiciona el renderizado y el envío de miniaturas a sus permisos", async () => {
+  const request = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () =>
+    Response.json({ id: "job", token: "example" }));
+  vi.stubGlobal("fetch", request);
+  const url = "https://shop.example/";
+  const options = { dynamic: true, allow_external_images: true };
+  await createAudit(url, "basic", options);
+  const session = await createAudit(url, "assisted", { ...options, extended: true });
+  await selectGroup(session, ["a", "b"], 3);
+  const bodies = request.mock.calls.map(([,init]) => JSON.parse(String(init.body)));
+  expect(bodies).toEqual([
+    { url, mode: "basic", allow_external_images: false },
+    { url, mode: "assisted", ...options, extended: true },
+    { group_ids: ["a", "b"], revision: 3 },
+  ]);
 });

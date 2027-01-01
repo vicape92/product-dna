@@ -55,6 +55,8 @@ function Intro({
   onExample: () => void;
 }) {
   const [busy, setBusy] = useState(false);
+  const [extended, setExtended] = useState(false);
+  const [assisted, setAssisted] = useState(false);
   const [error, setError] = useState("");
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -67,7 +69,12 @@ function Intro({
     setBusy(true);
     setError("");
     try {
-      onStart(await createAudit(url, mode), new URL(url).hostname);
+      const session = await createAudit(url, mode, {
+        extended,
+        dynamic: form.has("dynamic"),
+        allow_external_images: form.has("thumbnails"),
+      });
+      onStart(session, new URL(url).hostname);
     } catch (e) {
       setError(message((e as Error).message));
       setBusy(false);
@@ -100,19 +107,36 @@ function Intro({
             </button>
           </div>
           {error && <p role="alert">{error}</p>}
-          <p>Hasta 30 productos de una categoría pública.</p>
           <p className="privacy">
-            <LockKeyhole size={15} /> Informe privado durante 24 h. Sin envío de
-            imágenes a terceros.
+            <LockKeyhole size={15} /> Informe privado durante 24 h. Hasta 30 fotos por auditoría.
           </p>
           <label className="assisted">
-            <input type="checkbox" name="assisted" disabled={busy} aria-describedby="provider" />
+            <input type="checkbox" checked={extended} disabled={busy}
+              onChange={event => setExtended(event.target.checked)} />
+            Incluir más páginas, fichas y galerías
+          </label>
+          {extended && (
+            <label className="assisted nested">
+              <input type="checkbox" name="dynamic" disabled={busy} />
+              Permitir renderizado aislado para páginas dinámicas
+            </label>
+          )}
+          <label className="assisted">
+            <input type="checkbox" name="assisted" checked={assisted}
+              onChange={event => setAssisted(event.target.checked)}
+              disabled={busy} aria-describedby="provider" />
             Activar revisión asistida con OpenRouter
           </label>
           <p id="provider">
-            Si lo activas, OpenRouter recibirá solo métricas, sin fotos. Sus
-            sugerencias no cambian la nota. Si falla, seguimos en modo local.
+            Por defecto, la revisión comparte solo métricas con OpenRouter.
+            Sus sugerencias no cambian la nota. Si falla, seguimos en modo local.
           </p>
+          {assisted && (
+            <label className="assisted nested">
+              <input type="checkbox" name="thumbnails" disabled={busy} />
+              Autorizo enviar a OpenRouter miniaturas de objetos verificados, sin originales ni personas
+            </label>
+          )}
         </form>
         <button className="link" disabled={busy} onClick={onExample}>
           Explorar informe de ejemplo <ArrowUpRight size={19} />
@@ -154,6 +178,13 @@ const stages = {
   failed: "No se pudo analizar la tienda",
   cancelled: "Auditoría cancelada",
 };
+const phases: Record<string, string> = {
+  discovering_views: "Buscando vistas de producto",
+  learning: "Aprendiendo las reglas de referencia",
+  calibrating: "Calibrando las reglas",
+  evaluating: "Evaluando las fotos restantes",
+};
+
 function Progress({
   session,
   host,
@@ -169,6 +200,8 @@ function Progress({
     state: "queued",
     revision: 0,
   });
+  const [multiple, setMultiple] = useState(false);
+  const [groups, setGroups] = useState<string[]>([]);
   const [offline, setOffline] = useState(false);
   const [started] = useState(Date.now);
   const [now, setNow] = useState(Date.now);
@@ -209,7 +242,7 @@ function Progress({
       clearTimeout(timer);
     };
   }, [session, offline, busy, onReport, refresh]);
-  async function action(group?: string) {
+  async function action(group?: string | string[]) {
     if (busy) return;
     setBusy(true);
     try {
@@ -230,7 +263,9 @@ function Progress({
       <p>
         {host} · {Math.floor((now - started) / 1000)} s
       </p>
-      <h1 aria-live="polite">{expired ? "Informe caducado" : status.phase === "calibrating" && state === "processing" ? "Comparando las vistas" : stages[state]}</h1>
+      <h1 aria-live="polite">{expired ? "Informe caducado" : status.phase && ["processing", "discovering"].includes(state)
+        ? phases[status.phase] || stages[state] : stages[state]}</h1>
+      {status.category && <p>Categoría · {status.category}</p>}
       {expired && <p>{errors["404"]}</p>}
       {state === "failed" && <p role="alert">{message(status.error?.code)}</p>}
       {!ended &&
@@ -248,20 +283,47 @@ function Progress({
                 s para elegir.
               </p>
             )}
-            {status.options?.map((o) => (
-              <div className="category" key={o.group_id}>
-                <strong>
-                  {o.title} · {o.count} productos
-                </strong>
-                <button
-                  className="primary"
-                  disabled={busy}
-                  onClick={() => action(o.group_id)}
-                >
-                  Auditar esta categoría
-                </button>
-              </div>
-            ))}
+            {(status.options?.length || 0) > 1 && (
+              <label className="assisted">
+                <input type="checkbox" checked={multiple} disabled={busy}
+                  onChange={event => setMultiple(event.target.checked)} />
+                Analizar varias
+              </label>
+            )}
+            {multiple && (
+              <p>Elige dos o tres categorías. Se reparten hasta 30 fotos en total y cada categoría tiene su propio informe. Para obtener una nota de cumplimiento independiente, audita una sola categoría con al menos 16 productos válidos.</p>
+            )}
+            {status.options?.map(o => {
+              const selected = groups.includes(o.group_id);
+              const label = o.title + " · " + o.count + " productos";
+              return (
+                <div className="category" key={o.group_id}>
+                  {multiple ? (
+                    <label className="assisted">
+                      <input type="checkbox" checked={selected}
+                        disabled={busy || (!selected && groups.length >= 3)}
+                        onChange={() => setGroups(selected
+                          ? groups.filter(id => id !== o.group_id)
+                          : [...groups, o.group_id])} />
+                      {label}
+                    </label>
+                  ) : (
+                    <>
+                      <strong>{label}</strong>
+                      <button className="primary" disabled={busy} onClick={() => action(o.group_id)}>
+                        Auditar esta categoría
+                      </button>
+                    </>
+                  )}
+                </div>
+              );
+            })}
+            {multiple && (
+              <button className="primary" disabled={busy || groups.length < 2}
+                onClick={() => action(groups)}>
+                Auditar selección ({groups.length})
+              </button>
+            )}
           </>
         ) : (
           <>
@@ -302,7 +364,10 @@ function App() {
   const help = useRef<HTMLDialogElement>(null);
   const [job, setJob] = useState<{ session: Session; host: string }>();
   const [report, setReport] = useState<Report>();
+  const [active, setActive] = useState(0);
+  const reports = report ? [report, ...(report.additional_reports || [])] : [];
   function home() {
+    setActive(0);
     setJob(undefined);
     setReport(undefined);
   }
@@ -331,9 +396,19 @@ function App() {
           Cómo se calcula
         </button>
       </header>
+      {reports.length > 1 && (
+        <nav className="tabs reports" aria-label="Informes por categoría">
+          {reports.map((r, i) => (
+            <button key={i} aria-pressed={i === active} onClick={() => setActive(i)}>
+              {r.category || "Categoría " + (i + 1)}
+            </button>
+          ))}
+        </nav>
+      )}
       {report ? (
         <Results
-          report={report}
+          key={active}
+          report={reports[active]}
           session={job?.session}
           host={job?.host}
           onBack={home}

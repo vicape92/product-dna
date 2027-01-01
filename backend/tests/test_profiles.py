@@ -2,7 +2,7 @@ from typing import Any, Literal
 
 import pytest
 
-from productdna.application.diagnostics import diagnose
+from productdna.application.diagnostics import diagnose, reference_ids
 from productdna.domain.profiles import FrameExclusion, Photo, calibrate, evaluate
 from productdna.domain.scoring import Measurement
 
@@ -74,7 +74,8 @@ class Agent:
 
 @pytest.mark.parametrize("bad", [True, False])
 def test_agent_tools_cannot_change_compliance(bad: bool) -> None:
-    rows = [photo(i) for i in range(8)] + [photo(i, "full", True) for i in range(8, 13)]
+    ids = reference_ids([f"sku{i:02}" for i in range(16)])
+    rows = [photo(i, "full", f"sku{i:02}" not in ids) for i in range(16)]
     agent = Agent(bad)
     report = diagnose(rows, agent, lambda: True)
     baseline = diagnose(rows, None, lambda: True)
@@ -87,7 +88,12 @@ def test_agent_tools_cannot_change_compliance(bad: bool) -> None:
     else:
         assert agent.stages == ["synthesis", "review"]
         assert report["profiles"][0]["priorities"] == ["scale", "resolution"]
-        assert report["photos"][8]["review"] == "possible_crop"
+        assert (
+            next(r for r in report["photos"] if r["partition"] == "evaluation")[
+                "review"
+            ]
+            == "possible_crop"
+        )
 
 
 def test_no_budget_no_calls() -> None:
@@ -131,9 +137,10 @@ def test_provider_boundary_receives_strict_json(
 
 
 def test_selected_rules_form_a_reproducible_checklist() -> None:
-    rows = [photo(i) for i in range(8)] + [photo(10, "full", False, 600)]
+    rows = [photo(i) for i in range(16)]
+    rows[13] = photo(13, "full", False, 600)
     agent = Agent()
     report = diagnose(rows, agent, lambda: True)
-    assert report["photos"][0]["policy_status"] == "consistent"
-    assert report["photos"][-1]["policy_status"] == "deviation"
-    assert "policy_status" not in diagnose(rows, None, lambda: True)["photos"][0]
+    assert report["photos"][1]["policy_status"] == "consistent"
+    assert report["photos"][13]["policy_status"] == "deviation"
+    assert "policy_status" not in diagnose(rows, None, lambda: True)["photos"][1]

@@ -233,3 +233,13 @@ def test_delete_does_not_reset_creation_quota(store: Store) -> None:
         store.delete(job["id"], job["token"])
     with pytest.raises(Capacity):
         create(store, "four")
+
+
+def test_multiple_groups_are_validated_atomically(store: Store) -> None:
+    job, token = awaiting(store)
+    for ids in (["a", "a"], ["a", "unknown"], []):
+        with pytest.raises(Conflict):
+            store.select(job, token, ids, 3)
+    store.select(job, token, ["b", "a"], 3)
+    task = store.claim()
+    assert task and task["group_ids"] == ["b", "a"]

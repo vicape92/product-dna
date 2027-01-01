@@ -1,13 +1,15 @@
 """Herramientas locales y decisiones acotadas del agente."""
 
 from collections.abc import Callable
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from productdna.domain.profiles import Photo, calibrate, evaluate
+from productdna.domain.profiles import Photo, Profile, calibrate, evaluate
+from productdna.domain.scoring import Exclusion, Measurement, score
 
+from .catalog import reference_ids as reference_ids
 from .jobs import Data
 
 
@@ -74,10 +76,21 @@ def inspect_case(row: Photo, photos: list[Photo], assessment: Data) -> Data:
     }
 
 
-def diagnose(
-    photos: list[Photo], agent: Agent | None, allowed: Callable[[], bool]
-) -> Data:
-    frozen = calibrate(photos)
+@dataclass(frozen=True)
+class Baseline:
+    ids: frozenset[str]
+    profiles: tuple[Profile, ...]
+    priorities: tuple[tuple[str, tuple[str, ...]], ...]
+    failed: bool
+
+
+def learn(
+    photos: list[Photo],
+    ids: frozenset[str],
+    agent: Agent | None,
+    allowed: Callable[[], bool],
+) -> Baseline:
+    frozen = calibrate([p for p in photos if p.product_id in ids])
     profiles = [asdict(p) for p in frozen]
     priorities: dict[str, list[str]] = {}
     failed = False
@@ -86,11 +99,65 @@ def diagnose(
             priorities = synthesize(agent, profiles)
         except (ValueError, OSError):
             failed = True
+    return Baseline(
+        ids, tuple(frozen), tuple((k, tuple(v)) for k, v in priorities.items()), failed
+    )
+
+
+def compliance(photos: list[Photo], ids: frozenset[str]) -> Data:
+    primary: dict[str, Measurement | Exclusion] = {}
+    for p in photos:
+        primary.setdefault(
+            p.product_id,
+            p.result if p.role == "full" else Exclusion(p.product_id, p.role),
+        )
+    baseline = tuple(
+        m for pid, m in primary.items() if pid in ids and isinstance(m, Measurement)
+    )
+    held = [m for pid, m in primary.items() if pid not in ids]
+    report = score(held, baseline=baseline)
+    return dict(
+        valid=report.valid,
+        selected=report.selected,
+        coverage=report.coverage if held else None,
+        score=report.score if len(baseline) * 2 >= len(ids) else None,
+        reference_valid=len(baseline),
+    )
+
+
+def diagnose(
+    photos: list[Photo],
+    agent: Agent | None,
+    allowed: Callable[[], bool],
+    *,
+    baseline: Baseline | None = None,
+) -> Data:
+    if baseline is None:
+        ids = reference_ids([p.product_id for p in photos])
+        baseline = learn(photos, ids, agent, allowed)
+    frozen = baseline.profiles
+    profiles = [asdict(p) for p in frozen]
+    priorities = {k: list(v) for k, v in baseline.priorities}
+    failed = baseline.failed
     for p in profiles:
         p["priorities"] = priorities.get(p["role"], [])
     rows: list[Data] = []
     cases: list[Data] = []
     for photo in photos:
+        if photo.product_id in baseline.ids:
+            rows.append(
+                dict(
+                    id=photo.id,
+                    product_id=photo.product_id,
+                    role=photo.role,
+                    inferred=photo.inferred,
+                    partition="reference",
+                    status="reference",
+                    reason="reference",
+                    checks=[],
+                )
+            )
+            continue
         assessment = asdict(evaluate(photo, frozen))
         rows.append(
             dict(
@@ -98,6 +165,7 @@ def diagnose(
                 product_id=photo.product_id,
                 role=photo.role,
                 inferred=photo.inferred,
+                partition="evaluation",
                 **assessment,
             )
         )
@@ -140,7 +208,8 @@ def diagnose(
         if row["id"] in verdicts:
             row["review"] = verdicts[row["id"]]
     return dict(
-        version="views-v0.2",
+        version="views-v0.3",
+        compliance=compliance(photos, baseline.ids),
         sampled=len(photos),
         profiles=profiles,
         photos=rows,

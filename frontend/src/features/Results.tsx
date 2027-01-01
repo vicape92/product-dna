@@ -123,6 +123,9 @@ export function Results({
           La revisión asistida no está disponible. Seguimos con las mediciones automáticas.
         </p>
       )}
+      {r.warnings?.includes("dynamic_unavailable") && <p role="status">Renderizado dinámico no disponible. Solo se incluyen datos accesibles sin ejecutar scripts.</p>}
+      {r.warnings?.includes("visual_review_unavailable") && <p role="status">Revisión visual externa no disponible.</p>}
+      {r.warnings?.includes("limited_sample") && <p role="status">Muestra limitada. Los resultados solo describen las fotos analizadas.</p>}
       {r.state === "partial" && (
         <p role="alert">
           Muestra parcial · {r.limitations?.map(v => reasons[v] || v).join(", ")} ·{" "}
@@ -140,7 +143,7 @@ export function Results({
             </>
           ) : (
             <>
-              <h2>Coherencia visual</h2>
+              <h2>Coherencia visual de la muestra</h2>
               <p className="score">
                 {format(r.score, 0)}
                 <small> / 100</small>

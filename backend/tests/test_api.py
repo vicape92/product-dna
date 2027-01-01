@@ -131,3 +131,32 @@ def test_rate_and_validation(tmp_path: Path) -> None:
         limited = c.post(API, json=BODY, headers=KEY)
         assert limited.status_code == 429
         assert int(limited.headers["Retry-After"]) > 0
+
+
+def test_extended_choices_and_consent(tmp_path: Path) -> None:
+    shop = Shop(tmp_path)
+    with TestClient(create_app(tmp_path, lambda _: shop)) as c:
+        for option in ("dynamic", "allow_external_images"):
+            assert (
+                c.post(API, json=BODY | {option: True}, headers=KEY).status_code == 422
+            )
+        body = BODY | {
+            "mode": "assisted",
+            "extended": True,
+            "allow_external_images": True,
+        }
+        audit = c.post(API, json=body, headers=KEY).json()
+        auth = {"Authorization": "Bearer " + audit["token"]}
+        url = API + "/" + audit["id"]
+        status = wait(c, url, auth, "awaiting_selection")
+        assert status["flags"]["allow_external_images"] is True
+        ids = [o["group_id"] for o in status["options"]]
+        choice = {"revision": status["revision"], "group_ids": ids}
+        assert (
+            c.post(
+                url + "/selection", headers=auth, json=choice | {"group_id": ids[0]}
+            ).status_code
+            == 422
+        )
+        assert c.post(url + "/selection", headers=auth, json=choice).status_code == 202
+        assert c.post(url + "/cancel", headers=auth).status_code == 200

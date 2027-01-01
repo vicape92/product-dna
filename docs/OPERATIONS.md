@@ -59,4 +59,18 @@ El cliente consulta el estado cada cinco segundos y la API ofrece además SSE. E
 
 En el servidor configurar `LLM_PROVIDER=openrouter`, `LLM_MODEL` con el identificador de un modelo de texto compatible con salida JSON en formato proveedor/modelo y `MAX_AI_COST_PER_AUDIT` en USD. El valor cero desactiva las llamadas. Inyectar `OPENROUTER_API_KEY` mediante el gestor de secretos. Si se especifica `LLM_API_KEY`, tiene prioridad. Nunca usar variables VITE para estas credenciales.
 
-El adaptador admite una llamada de síntesis y otra de revisión, cada una de hasta 600 tokens de salida y diez segundos. Usa el endpoint fijo de OpenRouter, desactiva rutas de respaldo, rechaza recogida de datos por proveedores y limita el precio por millón de tokens, sin tarifa por petición. Verificar precios y topes de la cuenta antes de habilitar tráfico de pago. La suite usa un transporte simulado. No acredita disponibilidad ni coste real de un modelo concreto.
+El adaptador admite una llamada de síntesis y otra de revisión, cada una de hasta 450 tokens de salida y diez segundos. Usa el endpoint fijo de OpenRouter, desactiva rutas de respaldo, rechaza recogida de datos por proveedores y limita el precio por millón de tokens, sin tarifa por petición. Verificar precios y topes de la cuenta antes de habilitar tráfico de pago. La suite usa un transporte simulado. No acredita disponibilidad ni coste real de un modelo concreto.
+
+La tercera llamada opcional usa un modelo multimodal con JSON y hasta 300 tokens de salida. Requiere consentimiento por auditoría, `ENABLE_EXTERNAL_IMAGES=true` y `VERIFIED_THUMBNAIL_SHA256` con hashes hexadecimales separados por comas. Verifica manualmente cada JPEG derivado sin personas ni metadatos antes de incluir su hash. No habilites la función con tarifas adicionales por solicitud o imagen. La reserva de precio por millón divide el presupuesto limitado a un dólar entre 20 000 tokens y multiplica por un millón. Verifica la tokenización de imágenes y configura un límite de gasto en el proveedor.
+
+## Navegador opcional
+
+En un host aislado con Docker y soporte de sandbox Chromium, desde backend ejecuta
+
+```bash
+docker build -f Dockerfile.render -t productdna-render:local .
+export RENDER_IMAGE=$(docker image inspect --format '{{.Id}}' productdna-render:local)
+TEST_RENDER_IMAGE="$RENDER_IMAGE" .venv/bin/pytest -q tests/test_render.py -k synthetic_browser
+```
+
+Habilita `RENDER_HOSTS` sólo para orígenes autorizados tras validar esta prueba. El socket Docker concede privilegios elevados al proceso servidor. Usa un entorno dedicado. Si el navegador no arranca, se conserva el listado estático y se avisa. No desactives el sandbox.

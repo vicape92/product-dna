@@ -4,7 +4,7 @@ import json
 from dataclasses import asdict
 from pathlib import Path
 
-from productdna.application.diagnostics import diagnose
+from productdna.application.diagnostics import diagnose, reference_ids
 from productdna.domain.profiles import Photo, FrameExclusion
 from productdna.domain.scoring import Exclusion, Measurement, score
 
@@ -24,16 +24,17 @@ excluded = [
 ]
 report = score([*rows, *excluded])
 # Ejemplo de diagnóstico sobre un subconjunto y sus vistas secundarias.
-photos = [Photo(f"p{i}", m.product_id, "full", m) for i, m in enumerate(rows[:10], 1)]
-for i in range(1, 9):
-    pid = f"p{i}"
+photos = [Photo(f"p{i}", m.product_id, "full", m) for i, m in enumerate(rows, 1)]
+ids = reference_ids([m.product_id for m in rows])
+held = [m.product_id for m in rows if m.product_id not in ids]
+for i, pid in enumerate([held[0], *sorted(ids)[:8]], 19):
     photos.append(
-        Photo(
-            f"p{i + 10}", pid, "detail", FrameExclusion(pid, "edge_contact", 1500, 1500)
-        )
+        Photo(f"p{i}", pid, "detail", FrameExclusion(pid, "edge_contact", 1500, 1500))
     )
 photos.append(
-    Photo("p19", "p9", "unknown", FrameExclusion("p9", "edge_contact", 1500, 1500))
+    Photo(
+        "p28", held[1], "unknown", FrameExclusion(held[1], "edge_contact", 1500, 1500)
+    )
 )
 data = {
     "diagnostics": diagnose(photos, None, lambda: False),

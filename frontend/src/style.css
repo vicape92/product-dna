@@ -585,3 +585,23 @@ dialog .comparison {
   background: #f3f5ff;
   padding: 12px;
 }
+.assisted.nested {
+  margin: 4px 0 0 30px;
+  font-weight: 400;
+}
+.reports {
+  margin: 24px auto 0;
+  max-width: 1280px;
+}
+.reports button {
+  overflow-wrap: anywhere;
+}
+.compliance {
+  background: #f3f5ff;
+  padding: 16px;
+  margin: 16px 0;
+  border-radius: 8px;
+}
+.compliance h3 {
+  margin-top: 0;
+}

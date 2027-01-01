@@ -36,7 +36,9 @@ def segment_isolated(product_id: str, data: bytes) -> Result:
     return segment_evidence(product_id, data)[0]
 
 
-def segment_evidence(product_id: str, data: bytes) -> Evidence:
+def segment_evidence(
+    product_id: str, data: bytes, *, include_review: bool = False
+) -> Evidence:
     if len(data) > MAX_BYTES:
         return Exclusion(product_id, "image_too_large"), b"", []
     try:
@@ -57,7 +59,11 @@ def segment_evidence(product_id: str, data: bytes) -> Evidence:
         return Exclusion(product_id, "decoder_failed"), b"", []
 
     if output.frame and isinstance(output.result, Exclusion):
-        return FrameExclusion(product_id, output.result.reason, *output.frame), b"", []
+        return (
+            FrameExclusion(product_id, output.result.reason, *output.frame),
+            output.thumbnail if include_review else b"",
+            [],
+        )
     return (
         replace(output.result, product_id=product_id),
         output.thumbnail,

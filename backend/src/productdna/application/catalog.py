@@ -40,7 +40,18 @@ def sample(items: tuple[Product, ...]) -> tuple[Product, ...]:
     return tuple(ordered[i * (n - 1) // 29] for i in range(30))
 
 
-def gallery(items: tuple[Product, ...]) -> list[tuple[Product, View, bool]]:
+def reference_ids(products: list[str]) -> frozenset[str]:
+    ordered = sorted(set(products))
+    n = len(ordered)
+    if n <= 8:
+        return frozenset(ordered)
+    k = min(12, max(8, n // 2))
+    return frozenset(ordered[i * (n - 1) // (k - 1)] for i in range(k))
+
+
+def gallery(
+    items: tuple[Product, ...], limit: int = 30
+) -> list[tuple[Product, View, bool]]:
     """Reserva vistas por intención antes de descargar o conocer la calidad."""
     pool = sample(items)
     extra: dict[str, list[View]] = {}
@@ -54,20 +65,24 @@ def gallery(items: tuple[Product, ...]) -> list[tuple[Product, View, bool]]:
         ]
     # Cubrir entre diez y treinta fichas si el listado tiene suficientes.
     count = len(pool)
-    while count > 10:
+    while count > min(10, limit):
         candidates = [pool[i * (len(pool) - 1) // (count - 1)] for i in range(count)]
-        if sum(1 + len(extra[p.product_id]) for p in candidates) <= 30:
+        if sum(1 + len(extra[p.product_id]) for p in candidates) <= limit:
             break
         count -= 1
+    if limit == 30 and count == 15 and len(pool) >= 16:
+        count = 16
     chosen = (
         pool
         if count == len(pool)
         else tuple(pool[i * (len(pool) - 1) // (count - 1)] for i in range(count))
     )
     plan = [(p, View(p.image_url, p.role), True) for p in chosen]
+    ids = reference_ids([p.product_id for p in chosen])
+    by_phase = sorted(chosen, key=lambda p: p.product_id not in ids)
     for index in range(4):
-        for p in chosen:
+        for p in by_phase:
             views = extra[p.product_id]
-            if index < len(views) and len(plan) < 30:
+            if index < len(views) and len(plan) < limit:
                 plan.append((p, views[index], False))
     return plan

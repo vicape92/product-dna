@@ -2,7 +2,7 @@
 
 Auditoría de coherencia visual para tiendas online. A partir de una URL pública, ProductDNA busca fotografías comparables, mide sus diferencias y muestra qué fichas conviene revisar y por qué.
 
-**MVP local con diagnóstico por tipo de foto y asistencia opcional de OpenRouter.** La web incluye un ejemplo sintético sin conexión. El backend procesa listados estáticos de orígenes permitidos, segmenta objetos aislados y guarda informes privados. La verificación usa catálogos simulados. Falta validar una colección real autorizada y el despliegue.
+**MVP local con diagnóstico por tipo de foto y asistencia opcional de OpenRouter.** La web incluye un ejemplo sintético sin conexión. El backend procesa listados y galerías de orígenes permitidos, segmenta objetos aislados y guarda informes privados. La verificación usa catálogos simulados. Falta validar una colección real autorizada y el despliegue.
 
 ## Probar la aplicación
 
@@ -24,13 +24,13 @@ uv sync --locked
 uv run uvicorn productdna.bootstrap:create_app --factory --host 127.0.0.1 --port 8000 --no-access-log --no-proxy-headers
 ```
 
-Vite reenvía las peticiones de la API. Las listas de tiendas y CDN están vacías inicialmente. Antes de configurar `STORE_HOSTS` e `IMAGE_HOSTS`, verifica permisos, controles de egreso y que las fotos sean de una sola vista de objetos aislados. Consulta [operaciones](docs/OPERATIONS.md) y [seguridad](docs/SECURITY.md). La prueba `tests/test_api.py::test_audit` recorre todas las etapas con una tienda simulada y ocho PNG locales.
+Vite reenvía las peticiones de la API. Las listas de tiendas y CDN están vacías inicialmente. Antes de configurar `STORE_HOSTS` e `IMAGE_HOSTS`, verifica permisos, controles de egreso y que las fotos principales muestren objetos aislados. Consulta [operaciones](docs/OPERATIONS.md) y [seguridad](docs/SECURITY.md). La prueba `tests/test_api.py::test_audit` recorre todas las etapas con una tienda simulada y ocho PNG locales.
 
 ## Diagnóstico por categoría
 
-Cada auditoría construye una muestra de la categoría elegida. En el informe, abre **Reglas por tipo de foto** para consultar referencias, tolerancias y comprobaciones. El ejemplo sintético incluye detalles con recorte habitual y una vista sin identificar. La nota sigue describiendo las fotos principales de producto completo. La clasificación combina etiquetas de la galería y señales geométricas. No hay reconocimiento visual semántico de personas o detalles.
+El análisis ampliado busca paginación y galerías de fichas. Se pueden elegir hasta tres categorías con 30 fotos en total. Para medir cumplimiento independiente, elige una sola categoría con al menos 16 productos válidos. En el informe, abre **Reglas por tipo de foto** para consultar referencias, tolerancias y comprobaciones. El ejemplo sintético incluye detalles con recorte habitual y una vista sin identificar. La nota sigue describiendo las fotos principales de producto completo. La clasificación combina etiquetas de la galería y señales geométricas. Las reglas se aprenden por categoría y por vista. Las fichas de aprendizaje quedan fuera de la evaluación independiente. Los detalles admiten recortes habituales.
 
-El modo asistido se activa expresamente en el formulario. [Configura OpenRouter en el servidor](docs/OPERATIONS.md) para seleccionar controles por vista y revisar hasta tres casos dudosos. Sólo se envían estadísticas y códigos acotados. Sin configuración válida se conservan las comprobaciones locales.
+El modo asistido se activa expresamente en el formulario. [Configura OpenRouter en el servidor](docs/OPERATIONS.md) para seleccionar controles por vista y revisar hasta tres casos dudosos. Por defecto se envían estadísticas y códigos acotados. La sugerencia visual requiere consentimiento adicional y miniaturas verificadas previamente. Sin configuración válida se conservan las comprobaciones locales.
 
 ## Por dónde empezar
 

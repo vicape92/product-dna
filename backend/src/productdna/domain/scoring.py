@@ -163,7 +163,10 @@ def _loss(distance: float, tolerance: float) -> float:
 
 
 def score(
-    manifest: Iterable[Measurement | Exclusion], *, limitations: tuple[str, ...] = ()
+    manifest: Iterable[Measurement | Exclusion],
+    *,
+    limitations: tuple[str, ...] = (),
+    baseline: tuple[Measurement, ...] | None = None,
 ) -> Report:
     seen: set[str] = set()
     excluded: list[Exclusion] = []
@@ -182,7 +185,13 @@ def score(
     selected, valid = len(seen), len(rows)
     coverage = valid / selected if selected else 0
     exclusions = tuple(sorted(excluded, key=lambda e: e.product_id))
-    if valid < 8 or coverage < 0.5:
+    references = list(rows.values())
+    if baseline is not None:
+        baseline_ids = {p.product_id for p in baseline}
+        if baseline_ids & seen or len(baseline_ids) != len(baseline):
+            raise ValueError("overlapping_baseline")
+        references = [_values(p) for p in baseline if not p.rejection()]
+    if valid < 8 or coverage < 0.5 or len(references) < 8:
         return Report(
             "insufficient_evidence",
             selected,
@@ -200,7 +209,7 @@ def score(
     findings: list[Finding] = []
     scale_mad = None
     for metric, (weight, tolerance) in RULES.items():
-        reference = _reference(metric, [row[metric] for row in rows.values()])
+        reference = _reference(metric, [row[metric] for row in references])
         distances = []
         points = []
         for product_id, row in rows.items():

@@ -1,0 +1,18 @@
+# Solo para un host aislado que permita el sandbox nativo de Chromium.
+# El adaptador usa el ID inmutable local y --network none durante la ejecución.
+# Requiere espacios de nombres de usuario sin privilegios. Si el host niega
+# unshare --user, dejar RENDER_HOSTS y RENDER_IMAGE sin definir.
+# Desde backend, para verificar un host compatible con un listado sintético:
+# docker build -f Dockerfile.render -t productdna-render:local .
+# export TEST_RENDER_IMAGE=$(docker image inspect --format "{{.Id}}" productdna-render:local)
+# .venv/bin/pytest -q tests/test_render.py -k synthetic_browser
+FROM python:3.12.14-slim-bookworm
+RUN apt-get update && apt-get install -y --no-install-recommends chromium \
+    && rm -rf /var/lib/apt/lists/*
+RUN --mount=type=secret,id=build_ca,target=/etc/ssl/certs/ca-certificates.crt \
+    pip install --cert /etc/ssl/certs/ca-certificates.crt --no-cache-dir playwright==1.58.0
+RUN groupadd --gid 10001 render \
+    && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin render
+USER 10001:10001
+ENV HOME=/tmp
+RUN python -I -c "from playwright.sync_api import sync_playwright" && chromium --version

@@ -61,12 +61,14 @@ La primera implementación estima la mediana periférica y toma como primer plan
 
 En la [prueba de contraste](../backend/tests/test_vision.py), sobre blanco se conserva el asa de un objeto oscuro y se omite una sombra gris clara. Al cambiar el objeto a gris claro se descarta por contraste insuficiente. La clasificación semántica de personas, estilos y vistas sigue pendiente. Limitar los orígenes admitidos a colecciones comparables verificadas.
 
-## Diagnóstico views-v0.2 junto al índice visual-v0.1
+## Diagnóstico views-v0.3 junto al índice visual-v0.1
 
-Cada tipo de vista usa entre ocho y doce productos distintos de la categoría elegida, espaciados uniformemente por identificador estable. Cada regla requiere ocho observaciones de su señal. Se congelan las referencias antes de evaluar todas las fotos, incluidas las de calibración. Los identificadores de referencia figuran en el informe. Esta comparación interna no constituye una validación independiente.
+Antes las fotos contribuían a su propia comparación. Ahora se ordenan las fichas por identificador y se elige uniformemente la mitad redondeada hacia abajo, con mínimo de ocho y máximo de doce o todas si hay menos de ocho. Todas las vistas de una ficha permanecen juntas. Cada regla requiere ocho observaciones de su señal. Se congelan los perfiles antes de medir las demás fichas.
+
+La nota descriptiva usa todas las principales admisibles. El cumplimiento usa sólo las principales reservadas frente a las referencias de aprendizaje y requiere ocho válidas en cada grupo y cobertura mínima del 50 %. Si faltan datos se devuelve null. En la [prueba de separación](../backend/tests/test_holdout.py), cambiar la escala de diez fichas de evaluación reduce el cumplimiento de 100 a 60 sin mover los perfiles.
 
 - La frecuencia de contacto con el borde se compara con el indicador individual 0 o 1 y tolerancia de 0,25. Un detalle con borde resulta habitual si al menos el 75 % de sus referencias tiene contacto y cumple las demás reglas. En una vista completa se revisa el posible recorte incluso cuando sea frecuente. Si la intención es desconocida se conserva la duda.
 - Para las demás señales se usa mediana y tolerancia de tres desviaciones absolutas medianas, con mínimos experimentales de 120 px en lado largo, 0,05 en proporción, 0,075 en escala, 0,05 en distancia al centro del lienzo y 0,04 en margen. Para resolución sólo cuentan déficits. Las tres últimas señales geométricas se reservan al producto completo.
-- Antes, ocho primeros planos etiquetados con contacto en el borde acababan en ocho descartes técnicos. Ahora pueden ser coherentes en su propio perfil sin entrar en la nota de producto completo. Siete referencias no establecen una regla. Ver [pruebas de perfiles](../backend/tests/test_profiles.py).
+- Antes, ocho primeros planos etiquetados con contacto en el borde acababan en ocho descartes técnicos. Ahora sirven para calibrar un perfil que permite aceptar nuevos detalles similares sin entrar en la nota de producto completo. Siete referencias no establecen una regla. Ver [pruebas de perfiles](../backend/tests/test_profiles.py).
 
 Los pesos y distancias del índice visual-v0.1 se conservan. Se distingue la versión de selección y diagnóstico porque puede cambiar la muestra principal. Las reglas son experimentales y requieren calibración humana.

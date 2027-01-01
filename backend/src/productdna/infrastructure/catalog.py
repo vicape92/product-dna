@@ -11,7 +11,7 @@ from urllib.parse import parse_qsl, urlencode, urljoin, urlsplit
 
 from defusedxml.ElementTree import fromstring
 
-from productdna.application.catalog import Group, Product, Reader, Role, View
+from productdna.application.catalog import Group, Product, Reader, Role, View, sample
 
 
 def identifier(value: str) -> str:
@@ -92,9 +92,16 @@ def _role(*labels: str) -> Role:
     return matches.pop() if len(matches) == 1 else "unknown"
 
 
+_CATEGORY = re.compile(
+    r"(?:^|/)(?:collections|category|categoria)/[^/?#]+/?($|[?#])"
+    r"|(?:^|/)[a-z]{2}/[a-z]{2}/c/[^?#]+"
+)
+
+
 class Listing(HTMLParser):
     def __init__(self) -> None:
         super().__init__()
+        self.next_href = ""
         self.shopify = False
         self.cards: list[_Card] = []
         self.link: dict[str, str] = {}
@@ -106,6 +113,8 @@ class Listing(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         a = {k: v or "" for k, v in attrs}
+        if tag in ("a", "link") and "next" in a.get("rel", "").lower().split():
+            self.next_href = self.next_href or a.get("href", "")
         if tag == "meta" and a.get("name") == "generator":
             self.shopify |= a.get("content", "").lower() == "shopify"
         if tag == "script" and a.get("src", "").startswith(
@@ -155,9 +164,7 @@ class Listing(HTMLParser):
         if tag == "script":
             self.ld = False
         if tag == "a":
-            if re.search(
-                r"(?:^|/)(collections|category|categoria)/[^/?#]+/?($|[?#])", self.href
-            ):
+            if _CATEGORY.search(self.href):
                 self.collections.setdefault(self.href, self.label.strip())
             self.href = ""
 
@@ -165,9 +172,12 @@ class Listing(HTMLParser):
 def _json_image(value: Any) -> View:
     if isinstance(value, str):
         return View(value)
-    if isinstance(value, dict) and isinstance(value.get("url"), str):
+    if isinstance(value, dict):
+        url = value.get("url") or value.get("contentUrl")
+        if not isinstance(url, str):
+            return View("")
         labels = (value.get(k) for k in ("caption", "description", "name"))
-        return View(value["url"], _role(*(v for v in labels if isinstance(v, str))))
+        return View(url, _role(*(v for v in labels if isinstance(v, str))))
     return View("")
 
 
@@ -253,16 +263,66 @@ def _group(reader: Reader, url: str, title: str, page: Listing) -> Group | None:
     return None
 
 
-def discover(reader: Reader, url: str) -> tuple[Group, ...]:
+def _pagination(url: str) -> tuple[str, str, list[tuple[str, str]], int]:
+    parts = urlsplit(url)
+    filters = parse_qsl(parts.query, keep_blank_values=True)
+    pages = [v for k, v in filters if k == "page"]
+    if len(pages) > 1 or (pages and not re.fullmatch(r"[1-9][0-9]{0,5}", pages[0])):
+        return parts.netloc, parts.path, [], 0
+    return (
+        parts.netloc,
+        parts.path,
+        sorted((k, v) for k, v in filters if k != "page"),
+        int(pages[0]) if pages else 1,
+    )
+
+
+def _collection(
+    reader: Reader, url: str, title: str, page: Listing, extended: bool
+) -> Group | None:
+    group = _group(reader, url, title, page)
+    if not extended or not group:
+        return group
+    items = {p.product_id: p for p in group.items}
+    for _ in range(2):
+        target = _allowed(reader, url, page.next_href)
+        if not target:
+            break
+        current, following = _pagination(url), _pagination(target)
+        if (
+            not current[-1]
+            or current[:-1] != following[:-1]
+            or following[-1] != current[-1] + 1
+        ):
+            break
+        url = target
+        page = _listing(reader, url)
+        other = _group(reader, url, title, page)
+        if not other or other.source != group.source:
+            break
+        for product in other.items:
+            items.setdefault(product.product_id, product)
+    return replace(group, items=tuple(items.values()))
+
+
+def discover_extended(reader: Reader, url: str) -> tuple[Group, ...]:
+    return discover(reader, url, extended=True)
+
+
+def discover(reader: Reader, url: str, *, extended: bool = False) -> tuple[Group, ...]:
     url = reader.validate(url)
     page = _listing(reader, url)
     path = urlsplit(url).path.strip("/")
-    if not path or re.search(r"(^|/)products?/", path):
+    locale = bool(re.fullmatch(r"[a-z]{2}/[a-z]{2}", path))
+    if not path or locale or re.search(r"(^|/)(products?|p|producto)/", path):
         groups: dict[str, Group] = {}
         attempted: set[str] = set()
-        if not path and not page.collections and page.shopify:
+        if not page.collections and ((not path and page.shopify) or locale):
             for link in sitemap_links(reader, urljoin(url, "/sitemap.xml")):
-                if re.fullmatch(r"/collections/[^/]+/?", urlsplit(link).path):
+                if (locale and urlsplit(link).path.startswith(f"/{path}/c/")) or (
+                    not locale
+                    and re.fullmatch(r"/collections/[^/]+/?", urlsplit(link).path)
+                ):
                     page.collections[link] = (
                         urlsplit(link).path.strip("/").split("/")[-1][:100]
                     )
@@ -272,9 +332,11 @@ def discover(reader: Reader, url: str) -> tuple[Group, ...]:
             target = _allowed(reader, url, href)
             if not target or target in attempted:
                 continue
+            if locale and not urlsplit(target).path.startswith(f"/{path}/"):
+                continue
             attempted.add(target)
-            group = _group(
-                reader, target, title or "Colección", _listing(reader, target)
+            group = _collection(
+                reader, target, title or "Colección", _listing(reader, target), extended
             )
             if group:
                 groups[target] = group
@@ -283,7 +345,133 @@ def discover(reader: Reader, url: str) -> tuple[Group, ...]:
         if groups:
             return tuple(groups.values())
     else:
-        group = _group(reader, url, path.split("/")[-1][:100], page)
+        group = _collection(reader, url, path.split("/")[-1][:100], page, extended)
         if group:
             return (group,)
     raise ValueError("unsupported_store")
+
+
+def _matches_variant(attrs: dict[str, str], variant: dict[str, str]) -> bool:
+    for key in ("variant", "variant-id", "color", "sku", "size"):
+        value = attrs.get("data-" + key)
+        if value and value != variant.get(key.removesuffix("-id")):
+            return False
+    return True
+
+
+class _Detail(Listing):
+    """Sólo imágenes dentro de una galería identificada en la ficha."""
+
+    def __init__(self, url: str):
+        super().__init__()
+        self.variant = dict(parse_qsl(urlsplit(url).query))
+        self.gallery: list[View] = []
+        self.stack: list[tuple[str, bool, bool]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        super().handle_starttag(tag, attrs)
+        a = {k: v or "" for k, v in attrs}
+        _, inside, allowed = self.stack[-1] if self.stack else ("", False, True)
+        marker = a.get("class", "") + " " + a.get("id", "")
+        inside = (
+            inside
+            or "data-product-gallery" in a
+            or "data-gallery" in a
+            or "gallery" in marker.lower().split()
+            or bool(re.search(r"\bproduct[-_]gallery\b", marker, re.I))
+        )
+        allowed = allowed and _matches_variant(a, self.variant)
+        if tag in ("section", "div", "ul", "li", "figure", "picture", "a", "article"):
+            self.stack.append((tag, inside, allowed))
+        if tag == "img" and inside and allowed:
+            src = _image(a)
+            if src and not re.search(
+                "logo|banner|placeholder|sprite|hover", src + " " + marker, re.I
+            ):
+                self.gallery.append(
+                    View(src, _role(a.get("alt", ""), a.get("data-view", "")))
+                )
+
+    def handle_endtag(self, tag: str) -> None:
+        super().handle_endtag(tag)
+        if self.stack and self.stack[-1][0] == tag:
+            self.stack.pop()
+
+
+def _detail_nodes(node: Any) -> Iterator[dict[str, Any]]:
+    if isinstance(node, list):
+        for value in node:
+            yield from _detail_nodes(value)
+    elif isinstance(node, dict):
+        if node.get("@type") == "Product":
+            yield node
+        for k in ("@graph", "mainEntity", "hasVariant"):
+            if k in node:
+                yield from _detail_nodes(node[k])
+
+
+def _detail_views(reader: Reader, url: str) -> Iterator[View]:
+    page = _Detail(url)
+    page.feed(reader.fetch(url).decode("utf-8", "replace"))
+    page.close()
+    nodes: list[dict[str, Any]] = []
+    for script in page.scripts:
+        try:
+            nodes.extend(_detail_nodes(json.loads(script)))
+        except (ValueError, RecursionError):
+            continue
+    matched = []
+    for node in nodes:
+        href = node.get("url")
+        if href is None:
+            if len(nodes) != 1 or page.variant:
+                continue
+        elif not isinstance(href, str) or _allowed(reader, url, href) != url:
+            continue
+        if any(
+            key in page.variant and key in node and str(node[key]) != page.variant[key]
+            for key in ("sku", "color", "size")
+        ):
+            continue
+        matched.append(node)
+    if len(matched) == 1:
+        raw = matched[0].get("image")
+        for value in raw if isinstance(raw, list) else [raw]:
+            yield _json_image(value)
+    yield from page.gallery
+
+
+def enrich(reader: Reader, group: Group) -> Group:
+    """Hasta doce fichas de la muestra. Nunca cambia una principal ni su rol."""
+    pool = sample(group.items)
+    selected = (
+        pool
+        if len(pool) <= 12
+        else tuple(pool[i * (len(pool) - 1) // 11] for i in range(12))
+    )
+    updated = {}
+    for product in selected:
+        views = list(product.views)
+        if len(views) >= 5:
+            continue
+        seen = {product.image_url, *(v.image_url for v in views)}
+        url = reader.validate(product.product_url)
+        try:
+            for view in _detail_views(reader, url):
+                image = _allowed(reader, url, view.image_url, image=True)
+                if image and image not in seen:
+                    views.append(View(image, view.role))
+                    seen.add(image)
+                    if len(views) == 5:
+                        break
+        except ValueError as exc:
+            if str(exc) not in {
+                "unavailable",
+                "resource_timeout",
+                "resource_too_large",
+            }:
+                raise
+        updated[product.product_id] = replace(product, views=tuple(views))
+    return replace(
+        group, items=tuple(updated.get(p.product_id, p) for p in group.items)
+    )

@@ -3,6 +3,7 @@
 import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from functools import partial
 from pathlib import Path
 from threading import Event, Thread
 
@@ -12,10 +13,11 @@ from starlette.middleware.base import RequestResponseEndpoint
 
 from productdna.api.routes import install
 from productdna.application.audit import Auditor, ReaderFactory
-from productdna.infrastructure.catalog import discover
+from productdna.infrastructure.catalog import discover, discover_extended, enrich
 from productdna.infrastructure.network import Network
 from productdna.infrastructure.openrouter import OpenRouter
 from productdna.infrastructure.plan import run_plan
+from productdna.infrastructure.render import render
 from productdna.infrastructure.store import Store
 from productdna.infrastructure.vision import segment_evidence
 
@@ -38,9 +40,12 @@ def create_app(
         store,
         factory,
         discover,
-        segment_evidence,
+        partial(segment_evidence, include_review=True),
         run_plan,
         agent_factory=OpenRouter.from_env,
+        extended=discover_extended,
+        enrich=enrich,
+        renderer=render,
     )
     stopping = Event()
 

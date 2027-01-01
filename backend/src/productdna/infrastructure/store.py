@@ -129,7 +129,15 @@ class Store:
         if count >= 5:
             raise Capacity
 
-    def create(self, client: str, key: str, body: str, url: str, mode: str) -> Data:
+    def create(
+        self,
+        client: str,
+        key: str,
+        body: str,
+        url: str,
+        mode: str,
+        flags: dict[str, bool] | None = None,
+    ) -> Data:
         now = self.clock()
         with self.transaction():
             self.db.execute("DELETE FROM requests WHERE created<=?", (now - 600,))
@@ -166,7 +174,9 @@ class Store:
                     url,
                     mode,
                     "queued",
-                    json.dumps({"id": job, "created_at": iso(now)}),
+                    json.dumps(
+                        {"id": job, "created_at": iso(now), "flags": flags or {}}
+                    ),
                 ),
             )
             self.db.execute(
@@ -232,21 +242,26 @@ class Store:
         with self.lock:
             return dict(json.loads(self._row(job, token)["status"]))
 
-    def select(self, job: str, token: str, group_id: str, revision: int) -> Data:
+    def select(
+        self, job: str, token: str, group_id: str | list[str], revision: int
+    ) -> Data:
         with self.transaction():
             row = self._row(job, token)
+            ids = [group_id] if isinstance(group_id, str) else group_id
+            offered = {
+                o["group_id"] for o in json.loads(row["status"]).get("options", [])
+            }
             if (
                 row["state"] != "awaiting_selection"
                 or row["revision"] != revision
                 or row["expires"] <= self.clock()
-                or not any(
-                    o["group_id"] == group_id
-                    for o in json.loads(row["status"])["options"]
-                )
+                or not 1 <= len(ids) <= 3
+                or len(set(ids)) != len(ids)
+                or not set(ids) <= offered
             ):
                 raise Conflict
             self._check_queue()
-            return self._change(row, "queued", {"group_id": group_id})
+            return self._change(row, "queued", {"group_id": ids[0], "group_ids": ids})
 
     def cancel(self, job: str, token: str) -> Data:
         with self.transaction():

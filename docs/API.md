@@ -8,7 +8,7 @@ JSON UTF-8, fechas UTC ISO 8601, IDs opacos. Versión HTTP independiente de la v
 |---|---|---|
 | POST /audits | 202 | Valida entrada, reserva cuota y encola. Requiere Idempotency-Key aleatoria por intento lógico. |
 | GET /audits/{id} | 200 | Estado, revisión, opciones si procede, contadores y último seq. |
-| POST /audits/{id}/selection | 202 | Acepta group_id ofrecido y revision vigente. |
+| POST /audits/{id}/selection | 202 | Acepta group_id o group_ids con 1 a 3 opciones distintas ofrecidas y revision vigente. |
 | GET /audits/{id}/events | 200 | Flujo text/event-stream desde Last-Event-ID. |
 | GET /audits/{id}/report | 200 | Resultado, métricas, alertas, limitaciones y exclusiones. 409 si aún no está listo. |
 | GET /audits/{id}/assets/{asset_id} | 200 | Miniatura derivada autorizada, jamás un proxy de URL libre. |
@@ -102,3 +102,5 @@ El informe incluye `measurements` con dimensiones orientadas, `box` normalizada,
 El modo `assisted` permite usar OpenRouter si está configurado. El informe indica el modo efectivo y los avisos `basic_fallback` o `review_unavailable` si procede. Las listas vacías de orígenes producen 422 antes de la cola. Las respuestas de error actuales incluyen código y posibilidad de reintento. Los textos se resuelven en el cliente.
 
 El informe añade `diagnostics` con versión, total de fotos seleccionadas, perfiles y evaluaciones. Cada perfil incluye tipo, soporte, identificadores de calibración, reglas y prioridades opcionales. Cada foto incluye ficha, tipo, marca de inferencia, estado, motivo y comprobaciones con valor, diferencia y cumplimiento. `policy_status` resume sólo las reglas seleccionadas por el agente. `review` es una sugerencia separada. Los contadores `photos_selected` y `photos_processed` incluyen las secundarias. Los contadores originales de cobertura se refieren a fichas.
+
+La creación permite los booleanos opcionales `extended`, `dynamic` y `allow_external_images`, desactivados por defecto. El segundo requiere el primero y el tercero requiere modo asistido. Las combinaciones inválidas devuelven 422. La primera categoría se conserva en la raíz y las siguientes en `additional_reports`. En views-v0.3, `diagnostics.photos[].partition` distingue `reference` y `evaluation`. La sugerencia `visual_hint` es opcional. `diagnostics.compliance` incluye reference_valid, selected, valid, coverage y score anulable. Los avisos `dynamic_unavailable` y `visual_review_unavailable` indican funciones omitidas.

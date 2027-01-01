@@ -40,3 +40,5 @@ Objetivos experimentales · ninguna cifra inventada, ninguna alerta sin evidenci
 ## Automatización prevista
 
 El backend usa pytest, Ruff y mypy. La web usa TypeScript estricto, ESLint, Vitest, build y Playwright con servidor simulado. Separar pruebas externas optativas. Hasta entonces comprobar enlaces internos, JSON, consistencia numérica y estado documental sin simular una CI inexistente.
+
+Las pruebas de descubrimiento, separación de fichas y transporte de OpenRouter usan datos sintéticos. La integración con el navegador aislado se activa con TEST_RENDER_IMAGE siguiendo [operaciones](OPERATIONS.md). La suite ordinaria comprueba el protocolo y la política sin exigir Docker. La prueba web con PRODUCTDNA_INTEGRATION=1 usa la API local y un catálogo simulado.

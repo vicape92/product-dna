@@ -102,10 +102,14 @@ def _measure(
     if len(polygon) < 3 or cv2.contourArea(polygon) == 0:
         raise _Reject("ambiguous_mask")
     points = [((int(a) + 0.5) / w, (int(b) + 0.5) / h) for a, b in polygon[:, 0]]
+    return WorkerOutput(result=result, thumbnail=_thumbnail(image), contour=points)
+
+
+def _thumbnail(image: Image.Image) -> bytes:
     image.thumbnail((320, 320))
     thumbnail = BytesIO()
     image.save(thumbnail, "JPEG", quality=85)
-    return WorkerOutput(result=result, thumbnail=thumbnail.getvalue(), contour=points)
+    return thumbnail.getvalue()
 
 
 def analyze(product_id: str, data: bytes) -> WorkerOutput:
@@ -115,7 +119,12 @@ def analyze(product_id: str, data: bytes) -> WorkerOutput:
             return _measure(product_id, image, width, height)
         except _Reject as error:
             return WorkerOutput(
-                result=Exclusion(product_id, str(error)), frame=(width, height)
+                result=Exclusion(product_id, str(error)),
+                frame=(width, height),
+                thumbnail=_thumbnail(image)
+                if str(error)
+                in ("edge_contact", "multiple_components", "ambiguous_mask")
+                else b"",
             )
     except _Reject as error:
         reason = str(error)

@@ -11,10 +11,12 @@ const rules: Record<string, string> = {
   margin: "Margen mínimo", ratio: "Proporción",
 };
 const statuses = {
+  reference: "Muestra de aprendizaje",
   consistent: "Coherente", deviation: "Desviación", uncertain: "Caso dudoso",
   insufficient_evidence: "Sin evidencia suficiente", unavailable: "No disponible",
 };
 const reasons: Record<string, string> = {
+  reference: "Vista utilizada para definir las reglas",
   expected_detail_crop: "Recorte habitual en fotos de detalle",
   possible_crop: "Posible recorte", unknown_view: "Vista sin identificar",
   ambiguous_mask: "Contorno ambiguo", insufficient_sample: "Muestra insuficiente",
@@ -34,6 +36,9 @@ function quantity(id: string, value: number, difference = false) {
 }
 
 export function DiagnosticsPanel({ data }: { data: Diagnostics }) {
+  const { compliance } = data;
+  const hasReference = data.photos.some(photo => photo.partition === "reference");
+  const hasEvaluation = data.photos.some(photo => photo.partition === "evaluation");
   const checked = data.photos.filter(p => p.checks.length > 0).length;
   return (
     <section className="diagnostics" aria-labelledby="rules-title">
@@ -45,9 +50,32 @@ export function DiagnosticsPanel({ data }: { data: Diagnostics }) {
       <p>
         {checked} de {data.sampled} fotos con comprobaciones · {data.version}
       </p>
+      {(hasReference || compliance) && (
+        <div className="compliance">
+          <h3>Cumplimiento independiente</h3>
+          <p>
+            La nota principal describe la muestra. Aquí se comprueban otras fotos
+            con las reglas fijadas durante el aprendizaje.
+          </p>
+          {compliance && (
+            <p>
+              <strong>{compliance.score == null ? "Sin nota independiente" : format(compliance.score, 0) + " / 100"}</strong>
+              {" · "}{compliance.valid} de {compliance.selected} fotos de evaluación válidas
+              {compliance.coverage != null && " · " + format(compliance.coverage * 100) + " % de cobertura"}
+            </p>
+          )}
+          {hasReference && !hasEvaluation && !compliance?.selected && (
+            <p className="warning">Sin evaluación independiente. Solo hay fotos de aprendizaje.</p>
+          )}
+          {compliance?.score == null && (
+            <p>Se necesitan al menos ocho referencias y ocho fotos válidas de evaluación. Puedes consultar las comprobaciones individuales disponibles.</p>
+          )}
+        </div>
+      )}
       {data.profiles.map(profile => (
         <details key={profile.role}>
           <summary>{roles[profile.role] || profile.role} · {profile.support} de referencia</summary>
+          {!!profile.sample_ids?.length && <p>Vistas de referencia · {profile.sample_ids.join(", ")}</p>}
           {profile.priorities?.length ? (
             <p>Controles seleccionados por OpenRouter · {profile.priorities.map(id => rules[id]).join(", ")}.</p>
           ) : null}
@@ -67,12 +95,14 @@ export function DiagnosticsPanel({ data }: { data: Diagnostics }) {
         <details key={photo.id}>
           <summary>
             {photo.product_id} · {photo.id} · {roles[photo.role] || photo.role}
+            {photo.partition === "evaluation" && " · Evaluación"}
             {photo.inferred && " (estimado por el contorno)"}
             <span className={photo.status === "deviation" ? "high" : photo.status === "uncertain" ? "warning" : ""}>
               {statuses[photo.status]}
             </span>
           </summary>
-          {data.profiles.some(p => p.sample_ids?.includes(photo.id)) && <p>Incluida en la muestra de referencia.</p>}
+          {(photo.partition === "reference" || data.profiles.some(p => p.sample_ids?.includes(photo.id))) &&
+            <p>Incluida en la muestra de referencia.</p>}
           <strong>{reasons[photo.reason] || photo.reason}</strong>
           {photo.checks.map(check => (
             <p key={check.id}>
@@ -82,6 +112,12 @@ export function DiagnosticsPanel({ data }: { data: Diagnostics }) {
             </p>
           ))}
           {photo.policy_status && <p>Resultado de los controles seleccionados por OpenRouter · {statuses[photo.policy_status]}</p>}
+          {photo.visual_hint && (
+            <aside>
+              <strong>Sugerencia visual de OpenRouter</strong>
+              <p>{photo.visual_hint === "uncertain" ? "Vista dudosa" : roles[photo.visual_hint]} · Sin efecto sobre la nota.</p>
+            </aside>
+          )}
           {photo.review && suggestions[photo.review] && (
             <aside>
               <strong>Sugerencia de OpenRouter</strong>

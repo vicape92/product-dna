@@ -31,6 +31,12 @@ type Mode = "basic" | "assisted";
 export interface Diagnostics {
   version: string;
   sampled: number;
+  compliance?: {
+    score: number | null;
+    valid: number;
+    selected: number;
+    coverage: number | null;
+  };
   profiles: {
     role: string;
     support: number;
@@ -43,8 +49,10 @@ export interface Diagnostics {
     product_id: string;
     role: string;
     inferred?: boolean;
+    partition?: "reference" | "evaluation";
+    visual_hint?: "full" | "detail" | "uncertain" | null;
     policy_status?: "consistent" | "uncertain" | "deviation" | "insufficient_evidence";
-    status: "consistent" | "deviation" | "uncertain" | "insufficient_evidence" | "unavailable";
+    status: "reference" | "consistent" | "deviation" | "uncertain" | "insufficient_evidence" | "unavailable";
     reason: string;
     review?: string | null;
     checks: { id: string; observed: number; delta: number; passed: boolean }[];
@@ -54,6 +62,7 @@ export interface Report {
   mode?: Mode;
   warnings?: string[];
   diagnostics?: Diagnostics;
+  additional_reports?: Report[];
   method_version: string;
   category?: string;
   source?: string;
@@ -93,6 +102,7 @@ export interface Status {
   options?: { group_id: string; title: string; count: number }[];
   selection_expires_at?: string;
   phase?: string;
+  category?: string;
   counts?: {
     photos_processed?: number;
     photos_selected?: number;
@@ -154,12 +164,23 @@ async function request(
   return response;
 }
 
-export async function createAudit(url: string, mode: Mode = "basic"): Promise<Session> {
+interface AuditOptions {
+  extended?: boolean;
+  dynamic?: boolean;
+  allow_external_images?: boolean;
+}
+export async function createAudit(
+  url: string,
+  mode: Mode = "basic",
+  options: AuditOptions = {},
+): Promise<Session> {
   const session = await (
     await request("", undefined, {
       url,
       mode,
-      allow_external_images: false,
+      ...(options.extended && { extended: true }),
+      ...(options.extended && options.dynamic && { dynamic: true }),
+      allow_external_images: mode === "assisted" && options.allow_external_images === true,
     })
   ).json();
   if (!session.token || !session.id) throw new Error("lost_token");
@@ -182,6 +203,8 @@ export async function getAsset(s: Session, id: string, signal: AbortSignal) {
     await request("/assets/" + encodeURIComponent(id), s, undefined, signal)
   ).blob();
 }
-export const selectGroup = (s: Session, group_id: string, revision: number) =>
-  request("/selection", s, { group_id, revision });
+export const selectGroup = (s: Session, group: string | string[], revision: number) =>
+  request("/selection", s, Array.isArray(group)
+    ? { group_ids: group, revision }
+    : { group_id: group, revision });
 export const cancelAudit = (s: Session) => request("/cancel", s, {});

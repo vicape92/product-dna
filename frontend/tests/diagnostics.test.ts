@@ -43,3 +43,24 @@ it("identifica el modo local tras un fallo", () => {
   expect(html).toContain("Seguimos con las mediciones automáticas");
   expect(html).not.toContain("Sugerencia de OpenRouter");
 });
+
+it("separa la muestra de aprendizaje de la evaluación independiente", () => {
+  const data = report.diagnostics!;
+  const html = render({ ...report, diagnostics: {
+    ...data,
+    profiles: [{ ...data.profiles[0], sample_ids: ["p1-detail"] }],
+    photos: [{ ...data.photos[0], partition: "reference", status: "reference", checks: [] }],
+  }});
+  expect(html).toContain("Sin evaluación independiente");
+  expect(html).toContain("Muestra de aprendizaje");
+});
+
+it("muestra la nota independiente entregada por el servidor sin recalcularla", () => {
+  const html = render({ ...report, diagnostics: {
+    ...report.diagnostics!,
+    compliance: { score: 76.9, selected: 10, valid: 8, coverage: 0.8 },
+  }});
+  expect(html).toContain("Cumplimiento independiente");
+  expect(html).toContain("77 / 100");
+  expect(html).toContain("8 de 10");
+});
