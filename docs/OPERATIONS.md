@@ -53,7 +53,7 @@ docker run --rm --name productdna -p 127.0.0.1:8000:8000 -v productdna-data:/dat
 
 El contenedor ejecuta un consumidor, UID 10001, con directorio privado en /data. En desarrollo sin Docker se usa backend/.productdna. Las listas de hosts se indican separadas por comas, sin esquema, puerto ni rutas. La aplicación no tiene dominios preautorizados. Mantener el acceso local hasta aprobar los controles de salida y revisar el registro del proxy. El origen web debe ser exacto cuando la web y API se sirven por separado.
 
-El cliente consulta el estado cada cinco segundos y la API ofrece además SSE. El grafo local programa las mediciones en tandas de 20 y hasta 10 adicionales. Con el proveedor desactivado, una solicitud assisted vuelve al modo básico con el aviso basic_fallback. El límite de 180 segundos se comprueba entre operaciones. Una operación en curso puede tardar hasta su propio límite en devolver el control.
+El cliente consume el flujo SSE con hasta tres reconexiones y respaldo mediante consulta de estado cada cinco segundos. `REPORT_TTL_HOURS` configura la caducidad de informes y miniaturas (24 horas por defecto, entre >0 y 168). La API añade `X-Request-ID` a cada respuesta y registra eventos JSON saneados (`http_request` y `audit_stage` bajo el logger `productdna`) correlacionados por `request_id` y `audit_id`, sin tokens ni URLs de catálogo. El grafo local programa las mediciones en tandas de 20 y hasta 10 adicionales. Con el proveedor desactivado, una solicitud assisted vuelve al modo básico con el aviso basic_fallback. El límite de 180 segundos se comprueba entre operaciones. Una operación en curso puede tardar hasta su propio límite en devolver el control.
 
 ## OpenRouter opcional
 

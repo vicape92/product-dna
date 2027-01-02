@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ArrowLeft, ArrowUpRight, ChevronRight, X } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, ChevronRight, Trash2, X } from "lucide-react";
 import {
   safeLink,
   type Finding,
@@ -76,16 +76,21 @@ export function Results({
   session,
   host,
   onBack,
+  onDelete,
 }: {
   report: Report;
   session?: Session;
   host?: string;
   onBack: () => void;
+  onDelete?: () => Promise<void>;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const confirmDelete = useRef<HTMLDialogElement>(null);
   const [metric, setMetric] = useState<Metric>();
   const [index, setIndex] = useState(0);
   const [excluded, setExcluded] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const items = r.measurements || [];
   const findings = r.findings.filter((f) => !metric || f.metric === metric);
   const f = findings[index];
@@ -107,11 +112,37 @@ export function Results({
       />
     </>
   );
+  async function handleDelete() {
+    if (!onDelete || deleting) return;
+    setDeleting(true);
+    setDeleteError("");
+    try {
+      await onDelete();
+      confirmDelete.current?.close();
+    } catch {
+      setDeleteError("No se pudo borrar el informe. Inténtalo de nuevo.");
+      setDeleting(false);
+    }
+  }
   return (
     <main className="results">
-      <button className="link" onClick={onBack}>
-        <ArrowLeft size={17} /> Otra auditoría
-      </button>
+      <div className="results-actions">
+        <button className="link" onClick={onBack}>
+          <ArrowLeft size={17} /> Otra auditoría
+        </button>
+        {session && onDelete && (
+          <button
+            type="button"
+            className="plain danger"
+            onClick={() => {
+              setDeleteError("");
+              confirmDelete.current?.showModal();
+            }}
+          >
+            <Trash2 size={16} /> Borrar informe
+          </button>
+        )}
+      </div>
       <h1>{r.category || host || "Informe visual"}</h1>
       <p>
         {host || <b>Ejemplo sintético</b>} · {source || "Catálogo"} ·{" "}
@@ -279,6 +310,39 @@ export function Results({
           Siguiente <ChevronRight size={17} />
         </button>
       </dialog>
+      {session && onDelete && (
+        <dialog
+          ref={confirmDelete}
+          aria-labelledby="delete-title"
+          className="confirm-dialog"
+        >
+          <h2 id="delete-title">¿Borrar este informe?</h2>
+          <p>
+            Se eliminarán de inmediato los resultados, eventos y miniaturas del
+            servidor. Esta acción no se puede deshacer.
+          </p>
+          {deleteError && <p role="alert">{deleteError}</p>}
+          <div className="dialog-actions">
+            <button
+              type="button"
+              className="plain"
+              autoFocus
+              disabled={deleting}
+              onClick={() => confirmDelete.current?.close()}
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              className="primary danger-solid"
+              disabled={deleting}
+              onClick={() => void handleDelete()}
+            >
+              {deleting ? "Borrando…" : "Borrar definitivamente"}
+            </button>
+          </div>
+        </dialog>
+      )}
     </main>
   );
 }

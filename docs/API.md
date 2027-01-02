@@ -95,11 +95,11 @@ Tipos previstos · stage, selection_required, progress, warning, terminal. Reanu
 
 ## Particularidades de la implementación local
 
-La petición de selección incluye `revision` y `group_id` del último estado. El estado de espera ofrece `options` con `group_id`, `title` y `count`, además de `selection_expires_at` en UTC. El SSE envía instantáneas de estado con secuencia creciente. La web actual usa consulta de estado.
+La petición de selección incluye `revision` y `group_id` del último estado. El estado de espera ofrece `options` con `group_id`, `title` y `count`, además de `selection_expires_at` en UTC. El SSE envía instantáneas de estado con secuencia creciente. La web consume el flujo SSE con `Last-Event-ID` (hasta tres reconexiones con espera creciente), degradando a consulta de estado cada 5 s como respaldo, y permite borrar manualmente el informe privado (`DELETE /api/v1/audits/{id}`).
 
 El informe incluye `measurements` con dimensiones orientadas, `box` normalizada, polígono exterior `contour`, `product_url` y `asset_id`. La imagen se solicita con el mismo token. En alineación y color, `observed`, `reference` y `delta` son vectores. La interfaz presenta el valor calculado por el backend.
 
-El modo `assisted` permite usar OpenRouter si está configurado. El informe indica el modo efectivo y los avisos `basic_fallback` o `review_unavailable` si procede. Las listas vacías de orígenes producen 422 antes de la cola. Las respuestas de error actuales incluyen código y posibilidad de reintento. Los textos se resuelven en el cliente.
+El modo `assisted` permite usar OpenRouter si está configurado. El informe indica el modo efectivo y los avisos `basic_fallback` o `review_unavailable` si procede. Las listas vacías de orígenes producen 422 antes de la cola. Las respuestas de error incluyen `code`, `message`, `retryable` y `request_id` (también devuelto en `X-Request-ID`). La primera cancelación responde `202` y repetirla devuelve `200`.
 
 El informe añade `diagnostics` con versión, total de fotos seleccionadas, perfiles y evaluaciones. Cada perfil incluye tipo, soporte, identificadores de calibración, reglas y prioridades opcionales. Cada foto incluye ficha, tipo, marca de inferencia, estado, motivo y comprobaciones con valor, diferencia y cumplimiento. `policy_status` resume sólo las reglas seleccionadas por el agente. `review` es una sugerencia separada. Los contadores `photos_selected` y `photos_processed` incluyen las secundarias. Los contadores originales de cobertura se refieren a fichas.
 

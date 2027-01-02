@@ -7,7 +7,7 @@ npm ci
 npm run dev
 ```
 
-Vite reenvía `/api` al backend en `http://127.0.0.1:8000`. Para usar un servidor distinto define `VITE_API_BASE_URL` con su origen HTTPS antes de construir el sitio y configura `WEB_ORIGIN` en la API. Sin variable, la compilación de producción usa el mismo origen. El cliente consulta el estado cada cinco segundos y mantiene el token sólo en memoria. Si recargas la página perderás el acceso al informe.
+Vite reenvía `/api` al backend en `http://127.0.0.1:8000`. Para usar un servidor distinto define `VITE_API_BASE_URL` con su origen HTTPS antes de construir el sitio y configura `WEB_ORIGIN` en la API. Sin variable, la compilación de producción usa el mismo origen. El cliente consume eventos SSE con reconexión automática (`Last-Event-ID`), cae a consulta de estado cada cinco segundos como respaldo, permite borrar el informe privado desde la vista de resultados y mantiene el token sólo en memoria. Si recargas la página perderás el acceso al informe.
 
 ## Verificación
 

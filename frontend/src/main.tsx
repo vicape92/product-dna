@@ -12,10 +12,12 @@ import {
 import {
   cancelAudit,
   createAudit,
+  deleteAudit,
   getAudit,
   getReport,
   safeLink,
   selectGroup,
+  streamEvents,
   type Session,
   type Status,
   type Report,
@@ -48,9 +50,11 @@ function message(code?: string) {
   );
 }
 function Intro({
+  notice,
   onStart,
   onExample,
 }: {
+  notice?: string;
   onStart: (session: Session, host: string) => void;
   onExample: () => void;
 }) {
@@ -83,6 +87,11 @@ function Intro({
   return (
     <main className="intro">
       <section>
+        {notice && (
+          <p className="notice" role="status">
+            {notice}
+          </p>
+        )}
         <h1>
           ¿Qué fotos se salen <span>del patrón</span> de tu tienda?
         </h1>
@@ -185,6 +194,42 @@ const phases: Record<string, string> = {
   evaluating: "Evaluando las fotos restantes",
 };
 
+const REPORT_STATES = new Set(["completed", "partial", "insufficient_evidence"]);
+const TERMINAL_STATES = new Set([
+  "completed",
+  "partial",
+  "insufficient_evidence",
+  "failed",
+  "cancelled",
+]);
+
+function describeEvent(s: Status): string {
+  const headline =
+    s.phase && ["processing", "discovering"].includes(s.state)
+      ? phases[s.phase] || stages[s.state]
+      : stages[s.state];
+  const parts = [headline];
+  if (s.category) parts.push(s.category);
+  if (s.counts?.selected) {
+    parts.push(`${s.counts.processed}/${s.counts.selected} fichas`);
+  }
+  return parts.join(" · ");
+}
+
+function waitMs(ms: number, signal: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const id = window.setTimeout(resolve, ms);
+    signal.addEventListener(
+      "abort",
+      () => {
+        clearTimeout(id);
+        reject(signal.reason);
+      },
+      { once: true },
+    );
+  });
+}
+
 function Progress({
   session,
   host,
@@ -200,6 +245,8 @@ function Progress({
     state: "queued",
     revision: 0,
   });
+  const [log, setLog] = useState<{ seq: number; label: string }[]>([]);
+  const seenSeq = useRef(0);
   const [multiple, setMultiple] = useState(false);
   const [groups, setGroups] = useState<string[]>([]);
   const [offline, setOffline] = useState(false);
@@ -215,31 +262,104 @@ function Progress({
   useEffect(() => {
     if (offline || busy) return;
     const controller = new AbortController();
-    let timer: number;
-    async function poll() {
-      try {
-        const s = await getAudit(session, controller.signal);
-        if (controller.signal.aborted) return;
-        setStatus(s);
-        if (
-          ["completed", "partial", "insufficient_evidence"].includes(s.state)
-        ) {
-          const report = await getReport(session, controller.signal);
-          if (!controller.signal.aborted) onReport(report);
-        } else if (!["failed", "cancelled"].includes(s.state))
-          timer = window.setTimeout(poll, 5000);
-      } catch (e) {
-        if (!controller.signal.aborted) {
+    const { signal } = controller;
+
+    async function applyStatus(s: Status, seq?: number): Promise<boolean> {
+      if (signal.aborted) return true;
+      setStatus(s);
+      const eventSeq = seq ?? s.last_seq ?? s.revision;
+      if (eventSeq > 0) {
+        if (eventSeq > seenSeq.current) seenSeq.current = eventSeq;
+        const label = describeEvent(s);
+        setLog((prev) =>
+          prev.some((entry) => entry.seq === eventSeq)
+            ? prev
+            : [...prev, { seq: eventSeq, label }],
+        );
+      }
+      if (REPORT_STATES.has(s.state)) {
+        const report = await getReport(session, signal);
+        if (!signal.aborted) onReport(report);
+        return true;
+      }
+      return TERMINAL_STATES.has(s.state);
+    }
+
+    async function runPolling() {
+      while (!signal.aborted) {
+        try {
+          const s = await getAudit(session, signal);
+          if (await applyStatus(s)) return;
+        } catch (e) {
+          if (signal.aborted) return;
           if (["404", "not_found", "expired"].includes((e as Error).message))
             setExpired(true);
           else setOffline(true);
+          return;
+        }
+        try {
+          await waitMs(5000, signal);
+        } catch {
+          return;
         }
       }
     }
-    void poll();
+
+    async function run() {
+      let retries = 0;
+      let done = false;
+      while (!signal.aborted && !done && retries <= 3) {
+        try {
+          const outcome = await streamEvents(
+            session,
+            seenSeq.current,
+            (ev) => {
+              retries = 0;
+              if (ev.id > seenSeq.current) seenSeq.current = ev.id;
+              if (TERMINAL_STATES.has(ev.data.state)) done = true;
+              void applyStatus(ev.data, ev.id).catch((err: unknown) => {
+                if (!signal.aborted) {
+                  if (
+                    ["404", "not_found", "expired"].includes(
+                      (err as Error).message,
+                    )
+                  )
+                    setExpired(true);
+                  else setOffline(true);
+                }
+              });
+            },
+            signal,
+          );
+          if (outcome === "unsupported") {
+            await runPolling();
+            return;
+          }
+          if (done || signal.aborted) return;
+          const latest = await getAudit(session, signal);
+          if (await applyStatus(latest)) return;
+          retries += 1;
+        } catch (e) {
+          if (signal.aborted) return;
+          if (["404", "not_found", "expired"].includes((e as Error).message)) {
+            setExpired(true);
+            return;
+          }
+          retries += 1;
+          if (retries > 3) break;
+          try {
+            await waitMs(1000 * 2 ** (retries - 1), signal);
+          } catch {
+            return;
+          }
+        }
+      }
+      if (!signal.aborted && !done) await runPolling();
+    }
+
+    void run();
     return () => {
       controller.abort();
-      clearTimeout(timer);
     };
   }, [session, offline, busy, onReport, refresh]);
   async function action(group?: string | string[]) {
@@ -266,6 +386,9 @@ function Progress({
       <h1 aria-live="polite">{expired ? "Informe caducado" : status.phase && ["processing", "discovering"].includes(state)
         ? phases[status.phase] || stages[state] : stages[state]}</h1>
       {status.category && <p>Categoría · {status.category}</p>}
+      {status.warnings?.includes("basic_fallback") && (
+        <p role="status">Seguimos con las mediciones automáticas.</p>
+      )}
       {expired && <p>{errors["404"]}</p>}
       {state === "failed" && <p role="alert">{message(status.error?.code)}</p>}
       {!ended &&
@@ -341,6 +464,18 @@ function Progress({
             )}
           </>
         ))}
+      {log.length > 0 && (
+        <details className="activity">
+          <summary>Registro de actividad ({log.length})</summary>
+          <ol>
+            {log.map((entry) => (
+              <li key={entry.seq}>
+                <code>#{entry.seq}</code> {entry.label}
+              </li>
+            ))}
+          </ol>
+        </details>
+      )}
       {offline && (
         <p role="alert">
           Conexión interrumpida.{" "}
@@ -364,12 +499,19 @@ function App() {
   const help = useRef<HTMLDialogElement>(null);
   const [job, setJob] = useState<{ session: Session; host: string }>();
   const [report, setReport] = useState<Report>();
+  const [notice, setNotice] = useState("");
   const [active, setActive] = useState(0);
   const reports = report ? [report, ...(report.additional_reports || [])] : [];
-  function home() {
+  function home(nextNotice = "") {
     setActive(0);
     setJob(undefined);
     setReport(undefined);
+    setNotice(nextNotice);
+  }
+  async function removeReport() {
+    if (!job) return;
+    await deleteAudit(job.session);
+    home("Informe borrado del servidor.");
   }
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -408,14 +550,22 @@ function App() {
           report={reports[active]}
           session={job?.session}
           host={job?.host}
-          onBack={home}
+          onBack={() => home()}
+          onDelete={job ? removeReport : undefined}
         />
       ) : job ? (
-        <Progress {...job} onBack={home} onReport={setReport} />
+        <Progress {...job} onBack={() => home()} onReport={setReport} />
       ) : (
         <Intro
-          onStart={(session, host) => setJob({ session, host })}
-          onExample={() => setReport(example)}
+          notice={notice}
+          onStart={(session, host) => {
+            setNotice("");
+            setJob({ session, host });
+          }}
+          onExample={() => {
+            setNotice("");
+            setReport(example);
+          }}
         />
       )}
       <dialog ref={help} aria-label="Método de cálculo">

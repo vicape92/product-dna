@@ -8,6 +8,7 @@ from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from hashlib import sha256
+from math import isfinite
 from pathlib import Path
 from threading import RLock
 
@@ -23,7 +24,16 @@ def iso(at: float) -> str:
 
 
 class Store:
-    def __init__(self, path: Path, clock: Callable[[], float] = time.time):
+    def __init__(
+        self,
+        path: Path,
+        clock: Callable[[], float] = time.time,
+        *,
+        report_ttl_seconds: float = 86400,
+    ):
+        if not isfinite(report_ttl_seconds) or report_ttl_seconds <= 0:
+            raise ValueError("invalid_report_ttl")
+        self._report_ttl = report_ttl_seconds
         self.clock = clock
         self.lock = RLock()
         self.db = sqlite3.connect(path, check_same_thread=False)
@@ -89,7 +99,7 @@ class Store:
             self.db.execute("DELETE FROM assets WHERE job=?", (job,))
         if state in TERMINAL:
             kind = "terminal"
-            expires = self.clock() + 86400
+            expires = self.clock() + self._report_ttl
         elif state == "awaiting_selection":
             kind = "selection_required"
             expires = self.clock() + 300
@@ -264,13 +274,16 @@ class Store:
             return self._change(row, "queued", {"group_id": ids[0], "group_ids": ids})
 
     def cancel(self, job: str, token: str) -> Data:
+        return self.cancel_job(job, token)[0]
+
+    def cancel_job(self, job: str, token: str) -> tuple[Data, bool]:
         with self.transaction():
             row = self._row(job, token)
             if row["state"] == "cancelled":
-                return dict(json.loads(row["status"]))
+                return dict(json.loads(row["status"])), False
             if row["state"] in TERMINAL:
                 raise Conflict
-            return self._change(row, "cancelled", {})
+            return self._change(row, "cancelled", {}), True
 
     def delete(self, job: str, token: str) -> None:
         with self.transaction():

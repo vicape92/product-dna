@@ -99,6 +99,9 @@ export interface Status {
     | "cancelled"
     | Report["state"];
   revision: number;
+  last_seq?: number;
+  mode?: Mode;
+  warnings?: string[];
   options?: { group_id: string; title: string; count: number }[];
   selection_expires_at?: string;
   phase?: string;
@@ -112,6 +115,11 @@ export interface Status {
     excluded: number;
   };
   error?: { code: string };
+}
+export interface AuditEvent {
+  id: number;
+  event: string;
+  data: Status;
 }
 
 const base =
@@ -139,6 +147,7 @@ async function request(
   session?: Session,
   body?: object,
   signal?: AbortSignal,
+  method?: string,
 ) {
   const headers = new Headers();
   if (session) headers.set("Authorization", "Bearer " + session.token);
@@ -148,8 +157,8 @@ async function request(
     base + (session ? "/" + encodeURIComponent(session.id) : "") + path;
   const response = await fetch(url, {
     headers,
-    method: body ? "POST" : "GET",
-    body: JSON.stringify(body),
+    method: method || (body ? "POST" : "GET"),
+    body: body ? JSON.stringify(body) : undefined,
     cache: "no-store",
     credentials: "omit",
     redirect: "error",
@@ -180,7 +189,8 @@ export async function createAudit(
       mode,
       ...(options.extended && { extended: true }),
       ...(options.extended && options.dynamic && { dynamic: true }),
-      allow_external_images: mode === "assisted" && options.allow_external_images === true,
+      allow_external_images:
+        mode === "assisted" && options.allow_external_images === true,
     })
   ).json();
   if (!session.token || !session.id) throw new Error("lost_token");
@@ -203,8 +213,115 @@ export async function getAsset(s: Session, id: string, signal: AbortSignal) {
     await request("/assets/" + encodeURIComponent(id), s, undefined, signal)
   ).blob();
 }
-export const selectGroup = (s: Session, group: string | string[], revision: number) =>
-  request("/selection", s, Array.isArray(group)
-    ? { group_ids: group, revision }
-    : { group_id: group, revision });
+export const selectGroup = (
+  s: Session,
+  group: string | string[],
+  revision: number,
+) =>
+  request(
+    "/selection",
+    s,
+    Array.isArray(group)
+      ? { group_ids: group, revision }
+      : { group_id: group, revision },
+  );
 export const cancelAudit = (s: Session) => request("/cancel", s, {});
+export async function deleteAudit(s: Session): Promise<void> {
+  await request("", s, undefined, undefined, "DELETE");
+}
+
+function parseSseFrame(frame: string): AuditEvent | null {
+  let id = 0;
+  let event = "message";
+  const dataLines: string[] = [];
+  for (const raw of frame.split(/\r?\n/)) {
+    if (!raw || raw.startsWith(":")) continue;
+    const colon = raw.indexOf(":");
+    const field = colon === -1 ? raw : raw.slice(0, colon);
+    const value =
+      colon === -1
+        ? ""
+        : raw.slice(colon + 1).replace(/^ /, "");
+    if (field === "id") {
+      const parsed = Number(value);
+      if (Number.isSafeInteger(parsed) && parsed > 0) id = parsed;
+    } else if (field === "event") {
+      event = value || "message";
+    } else if (field === "data") {
+      dataLines.push(value);
+    }
+  }
+  if (!id || !dataLines.length) return null;
+  try {
+    const data = JSON.parse(dataLines.join("\n")) as Status;
+    if (!data || typeof data !== "object" || typeof data.state !== "string")
+      return null;
+    return { id, event, data };
+  } catch {
+    return null;
+  }
+}
+
+export async function streamEvents(
+  s: Session,
+  lastEventId: number,
+  onEvent: (ev: AuditEvent) => void,
+  signal: AbortSignal,
+): Promise<"ended" | "unsupported"> {
+  const headers = new Headers({
+    Authorization: "Bearer " + s.token,
+    Accept: "text/event-stream",
+  });
+  if (lastEventId > 0) headers.set("Last-Event-ID", String(lastEventId));
+  const response = await fetch(
+    base + "/" + encodeURIComponent(s.id) + "/events",
+    {
+      headers,
+      method: "GET",
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+      signal,
+    },
+  );
+  if (!response.ok) {
+    const details = await response.json().catch(() => ({}));
+    throw new Error(details?.error?.code || String(response.status));
+  }
+  const type = response.headers.get("content-type")?.toLowerCase() || "";
+  if (!type.includes("text/event-stream") || !response.body) {
+    await response.body?.cancel().catch(() => {});
+    return "unsupported";
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  let seen = lastEventId;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const frames = buffer.split(/\r?\n\r?\n/);
+      buffer = frames.pop() || "";
+      for (const frame of frames) {
+        const parsed = parseSseFrame(frame);
+        if (parsed && parsed.id > seen) {
+          seen = parsed.id;
+          onEvent(parsed);
+        }
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) {
+      const parsed = parseSseFrame(buffer);
+      if (parsed && parsed.id > seen) {
+        seen = parsed.id;
+        onEvent(parsed);
+      }
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return "ended";
+}

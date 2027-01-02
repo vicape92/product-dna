@@ -261,8 +261,13 @@ dialog {
   width: min(600px, 94%);
   max-height: 92dvh;
 }
+dialog:modal {
+  overscroll-behavior: contain;
+}
 dialog::backdrop {
   background: #11162480;
+  overflow: hidden;
+  overscroll-behavior: contain;
 }
 .close {
   float: right;
@@ -617,4 +622,73 @@ dialog .comparison {
   header button {
     max-width: 86px;
   }
+}
+.results-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.danger {
+  color: #a32121;
+  border-color: #e6c6c6;
+}
+.danger:hover {
+  color: #821717;
+  background: #fdf2f2;
+}
+.danger-solid {
+  background: #a32121;
+  color: white;
+}
+.danger-solid:hover {
+  background: #821717;
+  color: white;
+}
+.results .confirm-dialog {
+  width: min(480px, 94%);
+}
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 24px;
+  flex-wrap: wrap;
+}
+.activity {
+  margin-top: 24px;
+  background: white;
+  border-radius: 12px;
+  padding: 0 16px;
+  border: 1px solid var(--line);
+}
+.activity summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+.activity ol {
+  margin: 0 0 16px;
+  padding-left: 20px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.activity li {
+  margin-top: 6px;
+}
+.activity code {
+  font-family: monospace;
+  color: #17191c;
+}
+.notice {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #e6ecff;
+  color: #1937a5;
+  font-weight: 600;
 }

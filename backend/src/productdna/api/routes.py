@@ -1,6 +1,7 @@
 import asyncio
 from collections.abc import AsyncIterator
 from hashlib import sha256
+from secrets import token_urlsafe
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Header, Request, Response
@@ -17,6 +18,14 @@ from productdna.application.jobs import (
     JobAccess,
     Missing,
 )
+
+_MESSAGES = {
+    "not_found": "Auditoría no encontrada o acceso no autorizado.",
+    "conflict": "La operación no es válida en el estado actual.",
+    "capacity": "Se ha alcanzado el límite de solicitudes. Inténtalo más tarde.",
+    "invalid_request": "Revisa los parámetros de la solicitud.",
+    "unsupported_store": "Prueba con una categoría pública admitida.",
+}
 
 
 def digest(value: str) -> str:
@@ -50,8 +59,19 @@ def bearer(authorization: Annotated[str | None, Header()] = None) -> str:
 Token = Annotated[str, Depends(bearer)]
 
 
-def error(code: str, status: int) -> JSONResponse:
-    return JSONResponse({"error": {"code": code, "retryable": status == 429}}, status)
+def error(code: str, status: int, request: Request) -> JSONResponse:
+    req_id = getattr(request.state, "request_id", None) or f"req_{token_urlsafe(12)}"
+    return JSONResponse(
+        {
+            "error": {
+                "code": code,
+                "message": _MESSAGES.get(code, "No se pudo procesar la solicitud."),
+                "retryable": status == 429,
+                "request_id": req_id,
+            }
+        },
+        status,
+    )
 
 
 def install(app: FastAPI, store: JobAccess, factory: ReaderFactory) -> None:
@@ -59,21 +79,21 @@ def install(app: FastAPI, store: JobAccess, factory: ReaderFactory) -> None:
 
     @app.exception_handler(Missing)
     async def missing(request: Request, exc: Missing) -> Response:
-        return error("not_found", 404)
+        return error("not_found", 404, request)
 
     @app.exception_handler(Conflict)
     async def conflict(request: Request, exc: Conflict) -> Response:
-        return error("conflict", 409)
+        return error("conflict", 409, request)
 
     @app.exception_handler(Capacity)
     async def capacity(request: Request, exc: Capacity) -> Response:
-        response = error("capacity", 429)
+        response = error("capacity", 429, request)
         response.headers["Retry-After"] = "600"
         return response
 
     @app.exception_handler(RequestValidationError)
     async def invalid(request: Request, exc: RequestValidationError) -> Response:
-        return error("invalid_request", 422)
+        return error("invalid_request", 422, request)
 
     @router.post("", status_code=202, response_model=None)
     def create(
@@ -84,11 +104,11 @@ def install(app: FastAPI, store: JobAccess, factory: ReaderFactory) -> None:
         if (body.dynamic and not body.extended) or (
             body.allow_external_images and body.mode != "assisted"
         ):
-            return error("invalid_request", 422)
+            return error("invalid_request", 422, request)
         try:
             url = factory(body.url).validate(body.url)
         except ValueError:
-            return error("unsupported_store", 422)
+            return error("unsupported_store", 422, request)
         client = request.client.host if request.client else "unknown"
         return store.create(
             digest(client),
@@ -118,9 +138,10 @@ def install(app: FastAPI, store: JobAccess, factory: ReaderFactory) -> None:
             body.revision,
         )
 
-    @router.post("/{job}/cancel")
-    def cancel(job: str, token: Token) -> Data:
-        return store.cancel(job, token)
+    @router.post("/{job}/cancel", response_model=None)
+    def cancel(job: str, token: Token) -> Response:
+        data, accepted = store.cancel_job(job, token)
+        return JSONResponse(data, status_code=202 if accepted else 200)
 
     @router.delete("/{job}", status_code=204)
     def delete(job: str, token: Token) -> Response:

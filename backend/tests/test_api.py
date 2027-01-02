@@ -104,8 +104,8 @@ def test_cancel(tmp_path: Path) -> None:
         url = API + "/" + audit["id"]
         auth = {"Authorization": "Bearer " + audit["token"]}
         wait(c, url, auth, "awaiting_selection")
-        for _ in range(2):
-            assert c.post(url + "/cancel", headers=auth).status_code == 200
+        assert c.post(url + "/cancel", headers=auth).status_code == 202
+        assert c.post(url + "/cancel", headers=auth).status_code == 200
         assert c.get(url, headers=auth).json()["state"] == "cancelled"
         assert not any(path.endswith(".png") for path in shop.fetched)
 
@@ -159,4 +159,56 @@ def test_extended_choices_and_consent(tmp_path: Path) -> None:
             == 422
         )
         assert c.post(url + "/selection", headers=auth, json=choice).status_code == 202
-        assert c.post(url + "/cancel", headers=auth).status_code == 200
+        assert c.post(url + "/cancel", headers=auth).status_code == 202
+
+
+def test_request_id_and_sanitized_telemetry(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    import json
+    import logging
+
+    shop = Shop(tmp_path)
+    with caplog.at_level(logging.INFO, logger="productdna"):
+        with TestClient(create_app(tmp_path, lambda _: shop)) as c:
+            missing = c.get(API + "/unknown")
+            assert missing.status_code == 404
+            req_id = missing.headers["x-request-id"]
+            assert req_id.startswith("req_")
+            err = missing.json()["error"]
+            assert err["code"] == "not_found"
+            assert err["request_id"] == req_id
+            assert isinstance(err["message"], str) and err["message"]
+            assert err["retryable"] is False
+
+            created = c.post(API, json=BODY, headers=KEY)
+            assert created.status_code == 202
+            audit = created.json()
+            url = API + "/" + audit["id"]
+            auth = {"Authorization": "Bearer " + audit["token"]}
+            wait(c, url, auth, "awaiting_selection")
+            assert c.post(url + "/cancel", headers=auth).status_code == 202
+
+    records = [json.loads(r.message) for r in caplog.records if r.name == "productdna"]
+    assert any(
+        r.get("event") == "http_request" and r.get("request_id") == req_id
+        for r in records
+    )
+    assert any(
+        r.get("event") == "audit_stage" and r.get("audit_id") == audit["id"]
+        for r in records
+    )
+    serialized = "\n".join(r.message for r in caplog.records)
+    assert audit["token"] not in serialized
+    assert BODY["url"] not in serialized
+
+
+def test_invalid_report_ttl_hours_rejected(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("REPORT_TTL_HOURS", "0")
+    with pytest.raises(ValueError, match="invalid_report_ttl"):
+        create_app(tmp_path)
+    monkeypatch.setenv("REPORT_TTL_HOURS", "abc")
+    with pytest.raises(ValueError, match="invalid_report_ttl"):
+        create_app(tmp_path)

@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - "feat/**"
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Python 3.12)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - name: Instalar dependencias bloqueadas
+        run: uv sync --locked
+      - name: Lint y formato (Ruff)
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Comprobación de tipos (mypy)
+        run: uv run mypy src tests
+      - name: Pruebas unitarias y de contrato (pytest)
+        run: uv run pytest -q
+
+  frontend:
+    name: Frontend (Node 24)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependencias bloqueadas
+        run: npm ci
+      - name: Lint, pruebas unitarias y build
+        run: |
+          npm run lint
+          npm test
+          npm run build
+      - name: Instalar Chromium para Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Pruebas E2E con API simulada
+        run: npm run test:e2e
+
+  integration:
+    name: Integración local E2E
+    runs-on: ubuntu-latest
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Preparar backend
+        working-directory: backend
+        run: uv sync --locked
+      - name: Preparar frontend y Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium
+      - name: Ejecutar integración E2E
+        working-directory: frontend
+        env:
+          PRODUCTDNA_INTEGRATION: "1"
+        run: npm run test:e2e

@@ -90,3 +90,100 @@ test("selección, informe sin nota y nueva auditoría cancelada", async ({
     timeout: 8000,
   });
 });
+
+test("flujo SSE con registro de actividad y borrado privado del informe", async ({
+  page,
+}) => {
+  let selected = false;
+  let deleted = false;
+  await page.route("**/api/v1/audits**", async (route) => {
+    const req = route.request();
+    const url = req.url();
+    if (url.endsWith("/audits") && req.method() === "POST") {
+      return route.fulfill({ json: { id: "job-sse", token: "tok-sse" } });
+    }
+    expect(req.headers().authorization).toBe("Bearer tok-sse");
+    if (url.endsWith("/selection")) {
+      selected = true;
+      return route.fulfill({ status: 202, json: { state: "queued", revision: 3 } });
+    }
+    if (url.endsWith("/events")) {
+      const body = selected
+        ? [
+            "id: 4",
+            "event: terminal",
+            'data: {"state":"insufficient_evidence","revision":4}',
+            "",
+            "",
+          ].join("\n")
+        : [
+            ": heartbeat",
+            "",
+            "id: 1",
+            "event: stage",
+            'data: {"state":"discovering","revision":1}',
+            "",
+            "id: 2",
+            "event: selection_required",
+            'data: {"state":"awaiting_selection","revision":2,"warnings":["basic_fallback"],"options":[{"group_id":"bags","title":"Bolsos","count":7}]}',
+            "",
+            "id: 2",
+            "event: selection_required",
+            'data: {"state":"awaiting_selection","revision":2,"options":[{"group_id":"bags","title":"Bolsos","count":7}]}',
+            "",
+            "",
+          ].join("\n");
+      return route.fulfill({
+        status: 200,
+        headers: { "Content-Type": "text/event-stream" },
+        body,
+      });
+    }
+    if (url.endsWith("/report")) {
+      return route.fulfill({
+        json: {
+          state: "insufficient_evidence",
+          method_version: "visual-v0.1",
+          category: "Bolsos",
+          score: null,
+          coverage: 1,
+          findings: [],
+          dimensions: {},
+          counts: { discovered: 7, selected: 7, valid: 7, excluded: 0 },
+          excluded_by_reason: {},
+        },
+      });
+    }
+    if (url.endsWith("/job-sse") && req.method() === "DELETE") {
+      deleted = true;
+      return route.fulfill({ status: 204, body: "" });
+    }
+    return route.fulfill({
+      json: selected
+        ? { state: "insufficient_evidence", revision: 4 }
+        : {
+            state: "awaiting_selection",
+            revision: 2,
+            warnings: ["basic_fallback"],
+            options: [{ group_id: "bags", title: "Bolsos", count: 7 }],
+          },
+    });
+  });
+
+  await page.goto("/");
+  await page.getByLabel("URL de tienda o categoría").fill("https://shop.example/bolsos");
+  await page.getByText("Analizar tienda").click();
+  await expect(page.getByText("Seguimos con las mediciones automáticas.")).toBeVisible();
+  await page.getByText("Registro de actividad (2)").click();
+  await expect(page.locator(".activity li")).toHaveCount(2);
+  await page.getByText("Auditar esta categoría").click();
+  await expect(page.getByRole("heading", { name: "Bolsos" })).toBeVisible({ timeout: 8000 });
+  await page.getByRole("button", { name: "Borrar informe" }).click();
+  const confirm = page.getByRole("dialog", { name: "¿Borrar este informe?" });
+  await expect(confirm).toBeVisible();
+  await expect(confirm.getByRole("button", { name: "Cancelar" })).toBeFocused();
+  await confirm.getByRole("button", { name: "Borrar definitivamente" }).click();
+  await expect(page.getByText("Informe borrado del servidor.")).toBeVisible();
+  expect(deleted).toBe(true);
+});
+

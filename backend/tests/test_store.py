@@ -243,3 +243,30 @@ def test_multiple_groups_are_validated_atomically(store: Store) -> None:
     store.select(job, token, ["b", "a"], 3)
     task = store.claim()
     assert task and task["group_ids"] == ["b", "a"]
+
+
+def test_configurable_report_ttl(tmp_path: Path, clock: Clock) -> None:
+    with pytest.raises(ValueError):
+        Store(tmp_path / "bad.db", clock, report_ttl_seconds=0)
+    db = Store(tmp_path / "ttl.db", clock, report_ttl_seconds=3600)
+    try:
+        first = create(db)
+        job, token = first["id"], first["token"]
+        assert db.claim()
+        db.advance(job, 2, "completed", {}, {"score": 100})
+        clock.now += 3599
+        assert db.report(job, token) == {"score": 100}
+        clock.now += 1
+        with pytest.raises(Missing):
+            db.report(job, token)
+    finally:
+        db.db.close()
+
+
+def test_cancel_job_reports_whether_state_changed(store: Store) -> None:
+    first = create(store)
+    job, token = first["id"], first["token"]
+    status, accepted = store.cancel_job(job, token)
+    assert accepted is True and status["state"] == "cancelled"
+    again, accepted_again = store.cancel_job(job, token)
+    assert accepted_again is False and again == status

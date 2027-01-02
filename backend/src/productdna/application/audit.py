@@ -104,10 +104,12 @@ class Auditor:
         extended: Callable[[Reader, str], tuple[Group, ...]] | None = None,
         enrich: Callable[[Reader, Group], Group] | None = None,
         renderer: Callable[[Reader, str, bytes], bytes] | None = None,
+        on_event: Callable[[str, Data], None] | None = None,
     ):
         self.extended = extended or discover
         self.enrich = enrich
         self.renderer = renderer
+        self.on_event = on_event
         self.store = store
         self.factory = factory
         self.discover = discover
@@ -125,7 +127,8 @@ class Auditor:
     def execute(self, task: Data) -> None:
         job = task["id"]
         revision = task["revision"]
-        deadline = self.clock() + 180
+        started = self.clock()
+        deadline = started + 180
 
         def check() -> None:
             if self.store.current(job) not in ("discovering", "processing"):
@@ -143,6 +146,28 @@ class Auditor:
             revision = self.store.advance(job, revision, state, patch, report, asset)[
                 "revision"
             ]
+            if self.on_event and (
+                state != "processing"
+                or "phase" in patch
+                or state in ("completed", "partial", "insufficient_evidence", "failed")
+            ):
+                fields: Data = {
+                    "audit_id": job,
+                    "state": state,
+                    "elapsed_ms": round(max(0.0, (self.clock() - started) * 1000), 1),
+                }
+                if "phase" in patch:
+                    fields["phase"] = patch["phase"]
+                if "mode" in patch:
+                    fields["mode"] = patch["mode"]
+                if "warnings" in patch:
+                    fields["warnings"] = list(patch["warnings"])
+                if "error" in patch and isinstance(patch["error"], dict):
+                    fields["error_code"] = patch["error"].get("code")
+                if report is not None:
+                    fields["counts"] = report.get("counts")
+                    fields["excluded_by_reason"] = report.get("excluded_by_reason")
+                self.on_event("audit_stage", fields)
 
         def run() -> None:
             nonlocal deadline
